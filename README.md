@@ -2,7 +2,7 @@
 
 A one-page command center for a 12-team dynasty fantasy football league (Sleeper, 1QB, full PPR). It answers the questions a dynasty manager actually has: *what is my roster worth, when is my window, should I make this trade, who do I take at my pick, and what does this week look like?*
 
-**Live site:** https://dynasty-hq.vercel.app
+**Live site:** https://dynasty-hq-joe.vercel.app
 
 Built by Joe Tarantino with Claude (Anthropic's AI) as the engineering team: Claude Code wrote the data pipeline, the models, the tests and this page, under one rule: *nothing ships unless it beats a simple baseline on data it never saw.*
 
