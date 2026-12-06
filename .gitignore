@@ -1,5 +1,5 @@
 .vercel
+.env*
 .DS_Store
 node_modules
 .dhq-site
-.env*
