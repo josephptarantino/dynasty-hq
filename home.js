@@ -124,7 +124,7 @@
     const card = ([a, b]) => {
       const mine = a.rid == S.meRid || b.rid == S.meRid, m = a.pre != null && b.pre != null ? a.pre - b.pre : null, fav = m == null || Math.abs(m) < 0.05 ? null : m > 0 ? a : b;
       const br = m != null ? baseRate(m) : null;
-      const side = (x) => `<div class="hm-side ${fav === x ? 'fav' : ''}"><span class="hm-tn">${tName(C, x.rid)}</span><span class="hm-sc">${f1(x.now)}</span></div>`;
+      const side = (x) => `<div class="hm-side ${fav === x ? 'fav' : ''}"><span class="hm-tn">${tlink(C, x.rid)}</span><span class="hm-sc">${f1(x.now)}</span></div>`;
       const line = fav && br ? `<div class="hm-odds"><span class="hm-big">${pct(br.won, br.n)}</span><span class="note">${tName(C, fav.rid)} favoured by ${f1(Math.abs(m))} before kickoff. Teams favoured by ${br.hi > 900 ? br.lo + '+' : br.lo + '–' + br.hi} points won <b>${br.won} of ${br.n}</b> games this season.</span></div>`
         : `<div class="note">No pre-kickoff projection for one side.</div>`;
       return `<div class="hm-game ${mine ? 'me' : ''}"><div class="hm-gl"><span>${mine ? 'Your game' : ''}</span><span>${played ? 'final' : 'projected final'}</span></div>${side(a)}${side(b)}${line}</div>`;
@@ -139,7 +139,7 @@
   function standings(C) {
     const t = [...C.teams].sort((a, b) => a.rank - b.rank), n = t.length;
     return `<table class="hm-st"><thead><tr><th class="n">#</th><th>Team</th><th class="n">W-L</th><th class="n">PF</th><th class="n" title="Rookie pick this team would hold if the regular season ended now (worst record picks first)">2027 pick</th></tr></thead><tbody>
-      ${t.map(x => `<tr class="${x.rid == S.meRid ? 'me' : ''}"><td class="n">${x.rank}</td><td>${esc(x.name)}</td><td class="n">${x.w}-${x.l}${x.t ? '-' + x.t : ''}</td><td class="n">${f0(x.pf)}</td><td class="n">1.${String(n + 1 - x.rank).padStart(2, '0')}</td></tr>`).join('')}</tbody></table>
+      ${t.map(x => `<tr class="${x.rid == S.meRid ? 'me' : ''}"><td class="n">${x.rank}</td><td>${tlink(C, x.rid)}</td><td class="n">${x.w}-${x.l}${x.t ? '-' + x.t : ''}</td><td class="n">${f0(x.pf)}</td><td class="n">1.${String(n + 1 - x.rank).padStart(2, '0')}</td></tr>`).join('')}</tbody></table>
       <p class="note">Same order the Picks tab uses: worst record picks first, ties by fewer points for.</p>`;
   }
 
@@ -166,12 +166,22 @@
     </section>`;
   }
 
+  /* strengths / weaknesses block: the same on Home and on every team page */
+  function paneHTML(C, rid, link) {
+    const P = points(C, rid), li = x => `<li><span class="hm-pt">${esc(x.title)}</span><span class="hm-rk">#${x.rank}<small> of ${x.n}</small></span><div class="hm-tx">${x.text}</div></li>`;
+    const col = (cls, h, L, rel, relTxt) => `<div class="hm-col ${cls}${rel ? ' rel' : ''}"><h4>${h}</h4>${rel ? `<p class="note">${relTxt}</p>` : ''}${L.length ? `<ul>${L.map(li).join('')}</ul>` : ''}</div>`;
+    const t = C.byRid[rid];
+    return `<div class="hm-sw">${col('good', 'Strengths', P.s, P.sRel, 'Nothing ranks in the league\'s top 3. Best measures:')}${col('bad', 'Weaknesses', P.w, P.wRel, 'Nothing ranks in the league\'s bottom 3. Weakest measures:')}</div>`
+      + (link && t ? `<div class="hm-open"><a href="#team/${esc(teamSlug(t))}" data-team="${rid}" class="hm-tlink">Open ${esc(t.name)}'s team page</a></div>` : '');
+  }
+  /* shareable address of a team page: the manager's Sleeper name (unique in the league), e.g. #team/kegan232 */
+  function teamSlug(t) { return String(t.user || t.name || ('team-' + t.rid)).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || ('team-' + t.rid); }
+  const tlink = (C, rid) => { const t = C.byRid[rid]; return t ? `<a href="#team/${esc(teamSlug(t))}" data-team="${rid}" class="hm-tlink">${esc(t.name)}</a>` : tName(C, rid); };
+
   /* ---------- power rankings ---------- */
   function power(C) {
     const { o, n } = profiles(C), t = DHQ.rankBy(C, 'market'), max = Math.max(...t.map(x => DHQ.team(C, x.rid, 'market').tv)) || 1;
-    const pane = rid => { const P = points(C, rid), li = x => `<li><span class="hm-pt">${esc(x.title)}</span><span class="hm-rk">#${x.rank}<small> of ${x.n}</small></span><div class="hm-tx">${x.text}</div></li>`;
-      const col = (cls, h, L, rel, relTxt) => `<div class="hm-col ${cls}${rel ? ' rel' : ''}"><h4>${h}</h4>${rel ? `<p class="note">${relTxt}</p>` : ''}${L.length ? `<ul>${L.map(li).join('')}</ul>` : ''}</div>`;
-      return `<div class="hm-sw">${col('good', 'Strengths', P.s, P.sRel, 'Nothing ranks in the league\'s top 3. Best measures:')}${col('bad', 'Weaknesses', P.w, P.wRel, 'Nothing ranks in the league\'s bottom 3. Weakest measures:')}</div>`; };
+    const pane = rid => paneHTML(C, rid, true);
     const rows = t.map(x => { const v = DHQ.team(C, x.rid, 'market'), op = H.open === x.rid;
       return `<li class="hm-pr ${x.rid == S.meRid ? 'me' : ''} ${op ? 'open' : ''}"><button class="hm-row" data-hmteam="${x.rid}" aria-expanded="${op}">
         <span class="hm-pn">${v.rank}</span><span class="hm-pm"><span class="hm-tn">${esc(x.name)}</span><span class="hm-sub">${x.w}-${x.l} · ${windowTag(C, x.rid)}</span></span>
@@ -290,6 +300,8 @@ select,input[type=text],input[type=number]{background:var(--panel2);border-color
 .hm-big{font:800 30px/1 var(--disp);color:var(--acc);text-shadow:0 0 18px rgba(62,240,200,.35);font-variant-numeric:tabular-nums}
 .hm-odds .note{white-space:normal}
 .hm-more{margin:4px 0 6px}
+a.hm-tlink{color:inherit;text-decoration:underline dotted rgba(140,155,187,.6);text-underline-offset:3px}a.hm-tlink:hover{color:var(--acc)}
+.hm-open{padding:0 14px 14px}.hm-open .hm-tlink{display:inline-block;padding:8px 12px;border-radius:10px;background:rgba(62,240,200,.1);border:1px solid rgba(62,240,200,.35);color:var(--acc);text-decoration:none;font-weight:600}
 .hm-st td,.hm-st th{padding:6px 6px}.hm-st td:nth-child(2){overflow:hidden;text-overflow:ellipsis;max-width:180px}
 @media(max-width:980px){.hm-ks{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:16px}}
 @media(max-width:760px){
@@ -310,7 +322,7 @@ select,input[type=text],input[type=number]{background:var(--panel2);border-color
 
   window.HQ2V = window.HQ2V || {};
   window.HQ2V.home = C => { try { return vHome(C); } catch (e) { console.log('home', e); return `<div class="card">Home could not be drawn: ${esc(e.message)}</div>`; } };
-  window.HOME.profiles = profiles; window.HOME.points = points; window.HOME.preKick = preKick; window.HOME.RULE = RULE;
+  window.HOME.profiles = profiles; window.HOME.points = points; window.HOME.paneHTML = paneHTML; window.HOME.windowTag = windowTag; window.HOME.teamSlug = teamSlug; window.HOME.tlink = tlink; window.HOME.preKick = preKick; window.HOME.RULE = RULE;
 
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-hmteam]'); if (!b) return;
