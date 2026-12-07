@@ -167,20 +167,20 @@
     st.textContent = '.vk{font-weight:700}.vk-gain{background:#173326;color:var(--acc)}.vk-depends,.vk-mixed{background:#3a3016;color:var(--warn)}.vk-small,.vk-smallcost{background:var(--panel2);color:var(--mute)}.vk-loss,.vk-none{background:#3a1f22;color:var(--bad)}'
       + '.pscn-ok{background:#173326;color:var(--acc);font-weight:700}.pscn{margin-top:8px;padding-top:8px;border-top:1px dashed var(--line);font-size:12.5px;line-height:1.55}.pscn .pl-row{display:flex;flex-wrap:wrap;gap:4px 10px}.pscn b.k{color:var(--mute);font-weight:600}';
     document.head.appendChild(st); }
-  /* competitive window: each team's complete-lineup rank today and if the trade's full-availability change is added (other teams unchanged) */
+  /* competitive window: each team's rank among all 12 lineup totals today (DHQ.rankAll; an incomplete total is a floor: "#N or better")
+     and if the trade's full-availability change is added (other teams unchanged) */
   TS.windows = (C, a, b, rows) => { const ol = HQ2ol.outlook(C), yrs = HQ2ol.YRS;
-    const one = rid => yrs.map((y, i) => { const me = ol[rid][i], r = rows[i], before = me.rank;
-      if (before == null) return { y, before: null, after: null, note: 'incomplete' };
-      if (r.p) return { y, before, after: null, note: 'partial' };
-      const d = { [a]: r.fullA, [b]: r.fullB }, tot = t => ol[t.rid][i].total + (d[t.rid] || 0);
-      const cmp = C.teams.filter(t => ol[t.rid][i].rank != null), mine = tot(C.byRid[rid]);
-      return { y, before, after: 1 + cmp.filter(t => t.rid != rid && tot(t) > mine).length }; });
-    const w = rid => { const s = one(rid), top = s.filter(x => x.before != null && x.before <= 4).map(x => x.y);
-      const inc = s.filter(x => x.before == null).map(x => x.y);
-      return { rid, seasons: s, mode: (C.byRid[rid] || {}).mode, window: top.length ? `top-4 lineup projected in ${top.join(', ')}${inc.length ? ` (${inc.join(', ')} not ranked: lineup incomplete)` : ''}`
-        : inc.length === s.length ? 'not ranked: lineup incomplete (a rookie has no forecast)' : inc.length ? `no top-4 lineup projected in the ranked seasons (${inc.join(', ')} not ranked: lineup incomplete)` : 'no top-4 lineup projected in 2027–29' }; };
+    const one = rid => yrs.map((y, i) => { const me = ol[rid][i], r = rows[i], before = me.rk, floor = !!me.floor;
+      if (r.p) return { y, before, floor, after: null, note: 'partial' };
+      const d = { [a]: r.fullA, [b]: r.fullB }, tot = t => ol[t.rid][i].total + (d[t.rid] || 0), mine = tot(C.byRid[rid]);
+      return { y, before, floor, after: 1 + C.teams.filter(t => t.rid != rid && tot(t) > mine).length }; });
+    const w = rid => { const s = one(rid), top = s.filter(x => x.before <= 4).map(x => x.y);
+      const unk = s.filter(x => x.floor && x.before > 4).map(x => `${x.y} #${x.before} or better`);
+      const tail = unk.length ? ` (${unk.join(', ')}: lineup incomplete, a rookie has no forecast)` : '';
+      return { rid, seasons: s, mode: (C.byRid[rid] || {}).mode, window: top.length ? `top-4 lineup projected in ${top.join(', ')}${tail}`
+        : unk.length ? `no top-4 lineup projected in the complete seasons${tail}` : 'no top-4 lineup projected in 2027–29' }; };
     return { a: w(a), b: w(b) }; };
-  TS.winText = W => W.seasons.map(x => `${x.y} ${x.before == null ? 'unranked' : '#' + x.before}${x.after != null ? ' → #' + x.after : x.note === 'partial' ? ' (partial)' : ''}`).join(' · ');
+  TS.winText = W => W.seasons.map(x => `${x.y} #${x.before}${x.floor ? ' or better' : ''}${x.after != null ? ' → #' + x.after + (x.floor ? ' or better' : '') : x.note === 'partial' ? ' (partial)' : ''}`).join(' · ');
   TS.summary = (C, a, b, sel, R) => { const sig = TS.sig(C, a, b, sel); if (TS._sum[sig]) return TS._sum[sig];
     const yrs = HQ2ol.YRS, pf = TS.partialFrom(C, sel), ros = R[0].ros;
     const rows = [0, 1, 2].map(i => { const A = TS.summ(R[i].a), B = TS.summ(R[i].b), p = pf != null && yrs[i] >= pf;

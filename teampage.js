@@ -63,16 +63,16 @@
     const lab = p => `${p.y} ${p.code && p.y === C.years[0] ? p.code : ORD[p.rd]}` + (p.orig !== p.own ? ` <span class="note">via ${esc((C.byRid[p.orig] || {}).name || '?')}</span>` : ' <span class="note">own</span>');
     const by = C.years.map(y => own.filter(p => p.y === y));
     const far = C.years.filter(y => !Object.keys(DATA.picks).some(k => k.startsWith(y + ' ')));
-    return `<section class="hm-card"><h2>Picks</h2>${own.length ? `<div class="tp-picks">${by.map((L, i) => `<div><h4>${C.years[i]} <span class="note">${L.length} pick${L.length === 1 ? '' : 's'}</span></h4>${L.length ? `<ul>${L.map(p => `<li><span>${lab(p)}</span><b>${f1(DHQ.pick(p, 'market'))}</b></li>`).join('')}</ul>` : '<p class="note">None.</p>'}</div>`).join('')}</div>` : '<p class="note">No picks in 2027–2029.</p>'}
-      <p class="note">Total <b>${f1(DHQ.team(C, t.rid, 'market').pk)}</b> at market prices. ${C.years[0]} picks are priced by projected slot (worst record picks first). ${far.length ? `${far.join(', ')} picks: the market lists no price yet, so they are the latest listed year's price × 0.85 ${DHQ.heurPill('A pick in a year the market does not list = the latest listed year x 0.85 per extra year. Tested Dec 6, 2026 on real trades: kept by the rules; recent trades point to 0-5% (docs/PICK_DISCOUNT_TEST.md).')}.` : ''}</p></section>`;
+    return `<section class="hm-card"><h2>Picks</h2>${own.length ? `<div class="tp-picks">${by.map((L, i) => `<div><h4>${C.years[i]} <span class="note">${L.length} pick${L.length === 1 ? '' : 's'}</span></h4>${L.length ? `<ul>${L.map(p => `<li><span>${lab(p)}</span><b>${f1(DHQ.pick(p, 'market'))}</b>${DHQ.farAltHTML(p, 'market')}</li>`).join('')}</ul>` : '<p class="note">None.</p>'}</div>`).join('')}</div>` : '<p class="note">No picks in 2027–2029.</p>'}
+      <p class="note">Total <b>${f1(DHQ.team(C, t.rid, 'market').pk)}</b> at market prices. ${C.years[0]} picks are priced by projected slot (worst record picks first). ${far.length ? `${far.join(', ')} picks: the market lists no price yet, so they are the latest listed year's price × 0.85 ${DHQ.heurPill('A pick in a year the market does not list = the latest listed year x 0.85 per extra year. Tested Dec 6, 2026 on real trades: kept by the rules; recent trades point to 0-5% (docs/PICK_DISCOUNT_TEST.md).')}. ${DHQ.FAR_NOTE}` : ''}</p></section>`;
   }
 
   function outlook(C, t) {
     if (!window.HQ2ol) return '';
     const ol = HQ2ol.outlook(C), o = ol[t.rid];
     return `<section class="hm-card"><h2>Outlook 2027–2029</h2><p class="note">Projected starting lineup, points per week (Team Outlook's own numbers). Compare teams within a season, not one season with the next.</p>
-      <div class="tp-ol">${HQ2ol.YRS.map((y, i) => `<div class="tp-oy"><div class="hm-l">${y}</div><div class="tp-on">${DHQ.rankText(o[i])}${DHQ.incomplete(o[i].missing)}</div><div class="hm-s"><b>${o[i].total.toFixed(1)}</b> pts/wk · league median ${ol.med[i].toFixed(1)}</div></div>`).join('')}</div>
-      <p class="note">Ranks compare complete totals only; a total that leaves out a rookie with no forecast is marked incomplete and not ranked.</p></section>`;
+      <div class="tp-ol">${HQ2ol.YRS.map((y, i) => `<div class="tp-oy"><div class="hm-l">${y}</div><div class="tp-on">${DHQ.rankText(o[i])}${DHQ.incomplete(o[i].missing)}</div><div class="hm-s"><b>${o[i].total.toFixed(1)}</b> pts/wk · league median ${ol.med[i].toFixed(1)}</div>${DHQ.missNote(o[i])}</div>`).join('')}</div>
+      <p class="note">Ranks place every team among all 12 totals. A total that leaves out a rookie with no forecast is marked incomplete; a rookie can only add points, so it reads "#N or better".</p></section>`;
   }
 
   function trades(C, t) {
@@ -147,6 +147,8 @@
 .tp-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
 .tp-t td,.tp-t th{padding:6px 6px}.tp-t td:nth-child(2){white-space:normal}.tp-tot td{border-top:1px solid var(--line)}
 .tp-depth{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.tp-picks .far-alt{grid-column:1/-1;font-size:11.5px;margin-top:-2px}
+.miss-note{font-size:11.5px;margin-top:3px;overflow-wrap:anywhere}.tp-on .orb{font-size:.42em;font-weight:700;letter-spacing:0;white-space:nowrap}.tp-on .pill{display:inline-block;white-space:nowrap;font:600 10.5px Inter,system-ui;text-shadow:none;vertical-align:middle;margin-left:4px}
 .tp-pos h4,.tp-picks h4,.tp-mv h4{margin:0 0 6px;font:700 16px var(--disp)}
 .tp-pos ol,.tp-picks ul,.tp-mv ul,.tp-tr{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
 .tp-pos li,.tp-picks li,.tp-mv li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;padding:6px 8px;border-radius:8px;background:rgba(22,33,58,.5);font-size:13px}

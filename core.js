@@ -59,6 +59,7 @@
     ['Team mode (Contender / Middle / Rebuilder)', 'Standings rank and market-value rank both in the top half = Contender, both in the bottom half = Rebuilder, otherwise Middle. Describes the roster; says nothing tested about how a manager responds to offers.'],
     ['Offseason planner ranking (quick screen)', 'Your lineup change 2027 × 0.3 + 2028 × 0.45 + 2029 × 0.25 (full availability, no roster limits), +1.5 when their 2027 lineup drops by 1 point or less. Judgment weights, not tested. The shared hold-vs-trade check is shown beside it and does not re-rank.'],
     ['Future-pick scenarios', 'A 2028-29 pick is stood in for by past rookies at comparable rookie-draft slots (2021-2025 classes, FantasyPros rookie-ranking order as the slot stand-in), early = 1-4, middle = 5-8, late = 9-12 of the round. Helps / hurts needs both assumptions beyond ±0.5 and at least 60% of matched scenarios. Base rates, not a tested forecast.'],
+    ['Far-pick discount best guess (0-5%)', 'A 2029 pick (a year the market does not list) is officially the latest listed year x 0.85. Next to it the page shows the price at 0-5% a year off, because newer trades (2024+) fit that better; older trades did not confirm it after the Holm correction, so it is a best guess, never used in totals or verdicts.'],
     ['College-twin ceiling nudge', 'The "realistic prime ceiling" percentile rises from 75th to as high as 90th for top-12 dynasty-consensus prospects. Uses market rank; not tested.']
   ];
   /* ---- evidence tier of one projection (position, season index 0 = 2027): what the rolling test can actually vouch for ----
@@ -89,7 +90,21 @@
   /* rank ONLY complete totals: an incomplete total (a rookie left out for lack of a forecast) is not comparable, so it gets no rank */
   D.rankComplete = (entries, get, set) => { const done = entries.filter(e => !(get(e).missing || []).length).sort((a, b) => get(b).total - get(a).total);
     done.forEach((e, k) => set(e, k + 1)); entries.filter(e => (get(e).missing || []).length).forEach(e => set(e, null)); return done.length; };
-  D.rankText = (o, nRanked) => o.rank != null ? `#${o.rank}` : `<span class="note" title="Not ranked: this total leaves out a rookie with no forecast, so it isn't comparable">not ranked</span>`;
+  /* one rank for EVERY team (Joe's decision, Dec 6, 2026): position among all 12 totals. An incomplete total only leaves a rookie OUT, and a rookie
+     can only add points, so its rank is a floor: "#N or better". o.rank (complete totals only) is kept for the median and the back-test card. */
+  D.rankAll = (entries, get) => { entries.forEach(e => { const o = get(e); o.rk = 1 + entries.filter(x => get(x).total > o.total).length; o.floor = !!(o.missing || []).length; }); };
+  D.missText = (miss) => (miss || []).map(m => m.n + (m.code ? ' (' + m.code + ')' : '')).join(', ');
+  D.rankText = (o) => o.rk == null ? (o.rank != null ? `#${o.rank}` : '–') : o.floor
+    ? `<span title="${q('Counts every player with a forecast; leaves out ' + D.missText(o.missing) + ' (no rookie forecast yet). A rookie can only add points, so the real rank is this or higher. Other incomplete teams can also move up.')}">#${o.rk}<small class="orb"> or better</small></span>`
+    : `#${o.rk}`;
+  D.missNote = (o) => o && o.floor ? `<div class="note miss-note">Leaves out ${q(D.missText(o.missing))}: no rookie forecast yet</div>` : '';
+  /* 2029 picks (a year the market does not list): official price = latest listed year x 0.85 (kept by the Dec 6, 2026 test's rules). Newer trades (2024+)
+     fit 0-5% better (docs/PICK_DISCOUNT_TEST.md, descriptive, not confirmed): shown next to the pick as a labelled best guess, never in totals or verdicts. */
+  D.isFarPick = (pk) => !!(pk && window.DATA && DATA.picks && !Object.keys(DATA.picks).some(k => k.startsWith(pk.y + ' ')));
+  D.farAlt = (pk, measure) => { if (!D.isFarPick(pk)) return null; const v = D.pick(pk, measure || 'market'); if (!v) return null; return { lo: v / 0.85 * 0.95, hi: v / 0.85 }; };
+  D.FAR_TIP = 'Best guess, not proven. Official values and verdicts use 15% a year off for picks in a year the market does not list. In newer trades (2024 and later) managers discounted these picks less, 0-5%; older trades could not confirm it (docs/PICK_DISCOUNT_TEST.md).';
+  D.farAltHTML = (pk, measure) => { const a = D.farAlt(pk, measure); return a ? `<span class="far-alt note">at 0–5%: ${a.lo.toFixed(1)}–${a.hi.toFixed(1)}, best guess, not proven ${D.heurPill(D.FAR_TIP)}</span>` : ''; };
+  D.FAR_NOTE = 'Newer trades suggest managers discount these picks less (0–5% a year instead of 15%): the small "at 0–5%" figure shows that price. Best guess, not proven; every total and verdict still uses 15%.';
   D.coverage = (lists) => { let w = 0, wo = 0; lists.forEach(l => { w += l.with || 0; wo += (l.missing || []).length; }); return { with: w, without: wo, text: `Rookie forecast coverage: ${w} of ${w + wo} projected rookies have a forecast${wo ? `; ${wo} without one are left out of their team's total (marked incomplete), not counted as 0` : ''}.` }; };
   /* where a prospect's projected NFL pick comes from (model.js pros[n].psrc). Never inferred from dynasty rank. */
   D.pickInfo = (n) => { const m = (window.MODEL && MODEL.pros && MODEL.pros[n]) || {}; const s = m.psrc;

@@ -89,7 +89,7 @@
       exs += ex(`your ${e(later.label)}`, [[`Market price for a ${e(x.key)}${x.direct ? '' : ' (not listed: next year\'s price × 0.85)'}`, `<b>${f1(x.mkt)}</b>`], [`Your value = market × pick boost ${f2(x.boost)}`, `<b>${f1(x.mine)}</b>`]]); }
     return card('4. Value of a draft pick', parts({
       what: 'What a rookie-draft pick is worth on the same scale as players.',
-      formula: `<b>${C.years[0]} picks:</b> slot = ${C.n} + 1 − the original owner\'s standings rank (worst record picks first). Price = FantasyPros\' price for that exact slot × (blended round price ÷ FantasyPros\' round price).<br><b>Later picks:</b> the blended price for that year and round (FantasyPros 45%, KeepTradeCut 35%, FantasyCalc 20%; a source with only early/mid/late prices uses their average). A year with no listed price uses the next year\'s price × 0.85.<br><b>Your value</b> = market × pick boost; ${C.years[0]} 1st-rounders are first blended with the prospect expected at that pick: 1.01 is 80% player, 1.02–1.06 50%, 1.07–1.12 30%.`,
+      formula: `<b>${C.years[0]} picks:</b> slot = ${C.n} + 1 − the original owner\'s standings rank (worst record picks first). Price = FantasyPros\' price for that exact slot × (blended round price ÷ FantasyPros\' round price).<br><b>Later picks:</b> the blended price for that year and round (FantasyPros 45%, KeepTradeCut 35%, FantasyCalc 20%; a source with only early/mid/late prices uses their average). A year with no listed price uses the next year\'s price × 0.85. Newer trades (2024 and later) suggest managers discount those picks less, 0–5% a year, so the page also shows that price next to them as a best guess, not proven ${DHQ.heurPill(DHQ.FAR_TIP)}; every total and verdict still uses 0.85.<br><b>Your value</b> = market × pick boost; ${C.years[0]} 1st-rounders are first blended with the prospect expected at that pick: 1.01 is 80% player, 1.02–1.06 50%, 1.07–1.12 30%.`,
       why: 'The slot is projected from today\'s standings because the draft order is not set yet. The round ratio keeps slot prices in line with what the three sources say a whole round is worth. The prospect blend (your value only) reflects that a pick is really a chance at a specific player. The pick boost is how much more than the market you value picks while rebuilding.',
       read: 'Higher = a more valuable pick. Picks move as the standings change: a worse record for the original owner means an earlier slot and a higher value.',
       kind: `${DHQ.tag('market')} for market value. ${DHQ.heurPill('Pick boost and prospect anchor are your preferences, not tested')} on the pick boost and prospect blend.`
@@ -132,10 +132,10 @@
     return card('7. Team Outlook lineup totals (2027–2029)', parts({
       what: 'How many points per week each team\'s best starting lineup is projected to score in each season.',
       formula: 'Lineup total = sum of the projected PPG of the best legal lineup from the league\'s starting slots. Fixed slots (QB, RB, WR, TE) are filled first with the highest projections, then the FLEX spots. Current-year picks enter as the rookie the draft simulator expects there, using his rookie forecast.',
-      why: 'Weekly points are what wins games, so this is the "how good will my team be" number, separate from trade value. A rookie with no forecast is left out of the total, never counted as 0. The total is then marked incomplete and not ranked.',
+      why: 'Weekly points are what wins games, so this is the "how good will my team be" number, separate from trade value. A rookie with no forecast is left out of the total, never counted as 0. The total is then marked incomplete and ranked as a floor: "#N or better", because the rookie can only add points.',
       read: 'Higher = a stronger weekly lineup that season. Compare with the league median shown on the Outlook chart. It assumes everyone plays every game; the availability-adjusted version is shown beside it. Back-tested on public leagues (Dec 2026): the ORDER of teams held up about as well as ranking by market value; the level depends on the yardstick (next-season totals ran low against best possible lineups, high once missed games count), so compare teams, not raw points (Team Outlook → How far to trust these ranks).',
       kind: `${DHQ.tag('forecast')} built from the tested projections above. It assumes the roster stays as it is today.`
-    }) + ex(`your best ${y0} lineup`, [...lu, ['<b>Total</b>', `<b>${f1(mo[0].total)}</b> PPG${mo[0].rank != null ? ` · #${mo[0].rank}` : ' · not ranked (incomplete)'}`], ...[1, 2].map(i => [`${y0 + i} total`, `${f1(mo[i].total)}${mo[i].rank != null ? ` · #${mo[i].rank}` : ''}`])]));
+    }) + ex(`your best ${y0} lineup`, [...lu, ['<b>Total</b>', `<b>${f1(mo[0].total)}</b> PPG · #${mo[0].rk}${mo[0].floor ? ' or better (incomplete)' : ''}`], ...[1, 2].map(i => [`${y0 + i} total`, `${f1(mo[i].total)} · #${mo[i].rk}${mo[i].floor ? ' or better' : ''}`])]));
   }
 
   function sTrade() {
@@ -175,7 +175,7 @@
     const L = DHQ.LABELS;
     return card('11. What the labels mean', `<table>${Object.keys(L).map(k => `<tr><td>${DHQ.tag(k)}</td><td class="note" style="white-space:normal">${e(L[k])}</td></tr>`).join('')}
       <tr><td>${DHQ.heurPill()}</td><td class="note" style="white-space:normal">rule of thumb: a judgment call that has not been tested against results</td></tr>
-      <tr><td><span class="pill lbl lbl-missing">incomplete</span></td><td class="note" style="white-space:normal">a total that leaves something out (for example a rookie with no forecast); it is not ranked</td></tr></table>
+      <tr><td><span class="pill lbl lbl-missing">incomplete</span></td><td class="note" style="white-space:normal">a total that leaves something out (for example a rookie with no forecast); its rank is a floor, shown "#N or better"</td></tr></table>
       <p class="note">Something unknown is shown as "–" or "missing", never as 0.</p>`)
       + card('12. Every rule of thumb on the Dynasty tabs', `<table>${DHQ.HEURISTICS.map(h => `<tr><td><b>${e(h[0])}</b></td><td class="note" style="white-space:normal">${e(h[1])}</td></tr>`).join('')}</table>`);
   }
