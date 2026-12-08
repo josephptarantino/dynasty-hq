@@ -8,7 +8,7 @@ const GROUPS=[
  ['weekly','📅','Weekly',[['wk','Matchup'],['wkscore','Scoreboard'],['wkhist','Week by week']]],
  ['team','🧢','My Team',[['team','Roster'],['picks','Picks'],['prog','Progression'],['watch','Watchlist']]],
  ['outlook','📈','Team Outlook',[['outlook','2027–2029 outlook'],['y28','2027 lineup builder']]],
- ['trades','🤝','League & Trades',[['plan','Offseason planner'],['trade','Trade Lab'],['league','League & Targets'],['teams','Team Rankings']]],
+ ['trades','🤝','League & Trades',[['coach','🧠 Coach'],['plan','Offseason planner'],['trade','Trade Lab'],['league','League & Targets'],['teams','Team Rankings']]],
  ['draft','🎯','Draft',[['rookie','Rookie draft'],['prospects','Prospects']]],
  ['players','🔎','Players',[['values','All players']]],
  ['hood','⚙️','Under the hood',[['news','News & model'],['formulas','Formula sheet'],['setup','Connect league']]]];
@@ -151,7 +151,7 @@ function vOutlook(C){const ol=outlook(C),me=C.byRid[S.meRid],mo=ol[S.meRid];cons
   ${olTrust(C,ol,mo)}
   <div class="card"><h3>Projected starting lineup, points per week</h3>${chart}<p class="note">Green = you, three strongest 2028 teams, grey = league median. ${(()=>{const pe=((window.AVAIL&&AVAIL.meta.evidence)||{}).pipeline||{};const b=['1','2','3'].map(k=>pe[k]&&pe[k].final?pe[k].final.bias_full:null);return b.every(x=>x!=null)?`<b>Compare teams within a season, not one season with the next:</b> in testing these full-availability totals ran high, more so further ahead (about ${b.map(x=>'+'+x.toFixed(0)).join(', ')} pts/wk one, two and three seasons ahead), so a line that rises across seasons is partly that drift, not improvement. Teams 2–3 seasons ahead that are a few points apart are within the error.`:''})()}</p></div>
   <div class="two"><div class="card scroll"><h3>Your strength by position vs league median</h3><table><tr><th>Pos</th>${YRS.map(y=>`<th class="n">${y}</th>`).join('')}</tr>${ps.map(r=>`<tr><td>${posTag(r.p)} <span class="note">top ${SN[r.p]}</span></td>${r.v.map((v,i)=>cell(v,r.m[i])).join('')}</tr>`).join('')}</table>
-    <p class="note">Red = you're 1.5+ points a week below the median team at that position: that's where to add.</p><button class="g" data-go="plan">Find trades that fix this →</button></div>
+    <p class="note">Red = you're 1.5+ points a week below the median team at that position: that's where to add.</p><button class="g" data-go="coach">Find trades that fix this →</button></div>
    <div class="card scroll" style="grid-column:1/-1"><h3>Every team's lineup by year</h3><table><tr><th>Team</th>${YRS.map(y=>`<th class="n">${y}</th>`).join('')}<th class="n" title="Total market value of every pick the team owns, ${YRS[0]}-${YRS[2]} (the same number as Picks on the team page)">Picks</th></tr>${(()=>{const pkv=r=>DHQ.team(C,r,'market').pk,pkr={};[...C.teams].sort((a,b)=>pkv(b.rid)-pkv(a.rid)).forEach((t,k)=>pkr[t.rid]=k+1);
      return others.map(t=>`<tr class="${t.rid==S.meRid?'me':''}"><td>${esc(t.name)}</td>${YRS.map((y,i)=>`<td class="n">${DHQ.rankText(ol[t.rid][i])} <span class="note">${ol[t.rid][i].total.toFixed(1)}</span>${DHQ.incomplete(ol[t.rid][i].missing)}${DHQ.baseTag(ol[t.rid][i])}</td>`).join('')}<td class="n pkcol">#${pkr[t.rid]} <span class="note">${pkv(t.rid).toFixed(1)}</span></td></tr>`).join('');})()}</table><p class="note">${esc(DHQ.coverage(C.teams.map(t=>ol[t.rid][0])).text)}${(()=>{const bs=C.teams.filter(t=>ol[t.rid][0].based.length);return bs.length?` <b>Base rate</b>: a rookie with no forecast of his own (no NFL big-board rank) counts at the typical year-1 average of past rookies taken in the same rookie round at his position (${bs.map(t=>`${esc(t.name)}: ${esc(DHQ.baseText(ol[t.rid][0].based))}`).join('; ')}). What happened historically, not a forecast of him.`:'';})()} Every team is ranked by its total. An incomplete total leaves out a rookie with no forecast yet; a rookie can only add points, so that team shows "#N or better".${(()=>{const inc=C.teams.filter(t=>ol[t.rid][0].floor);return inc.length?` Left out: ${inc.map(t=>`${esc(t.name)}: ${esc(DHQ.missText(ol[t.rid][0].missing))}`).join('; ')}.`:'';})()} League median uses complete teams only. <b>Picks</b> = market value of every pick a team owns (${YRS[0]}–${YRS[2]}), ranked separately: the lineup ranks count only today's roster plus the ${YRS[0]} rookies expected at its picks, so a big pick stash shows here, not in the points.</p></div></div>
   <div class="card scroll"><h3>Your players, year by year</h3><table><tr><th>Player</th><th class="n">Age</th>${YRS.map(y=>`<th class="n">${y} PPG</th>`).join('')}<th class="n">Peak</th><th class="n">Sell by</th><th class="n">Starter odds '28</th></tr>${rows.map(prow).join('')}</table>
@@ -400,7 +400,7 @@ function wrapPlayer(){if(window._hq2p||typeof openPlayer!=='function')return;win
 
 /* ---------- hooks ---------- */
 const safe=f=>C=>{try{return f(C);}catch(e){console.log('hq2',e);return`<div class="card"><h3>This section hit an error</h3><p class="note">${esc(String(e&&e.message||e))}</p></div>`;}};
-window.HQ2V={home:()=>'<div class="note">Loading…</div>',outlook:safe(vOutlook),plan:safe(vPlan)};
+window.HQ2V={home:()=>'<div class="note">Loading…</div>',outlook:safe(vOutlook),plan:safe(vPlan),coach:safe(C=>window.COACH?COACH.view(C):'<p class="note">Coach unavailable.</p>')};
 
 /* ---------- backup of everything you saved (any device, phone included) ---------- */
 function backupCard(){return`<div class="card" id="bkcard"><h3>Back up your settings</h3><p class="note">Saves your settings, adjustments, watchlist, lineup, draft plan and forced picks to a file. Use it on each device you use (phone included) before big changes. Signed in, these also sync to your Claude account automatically.</p>
@@ -427,7 +427,8 @@ window.HQ2after=function(C){const g=grpOf(tab);document.body.dataset.grp=g[0];se
   if(tab==='league'&&C&&!document.getElementById('actcard')){try{document.getElementById('main').insertAdjacentHTML('afterbegin',vActivity(C));}catch(e){console.log('hq2 activity',e);}}
   if(tab==='league'&&window.RADAR&&RADAR.bind)RADAR.bind();
   if(tab==='trade'&&window.TSCN&&!document.getElementById('tscard')){try{const h=TSCN.card(C,trade.a,trade.b,trade.sel);if(h){const m=document.getElementById('main'),f=m.firstElementChild;(f||m).insertAdjacentHTML(f?'afterend':'afterbegin',h);}}catch(e){console.log('tscn',e);}}
-  if(window.TSCN){if(tab==='plan'&&window.PSCN){try{PSCN.bind(C);}catch(e){console.log('pscn',e);}}else TSCN.dropGroup('plan');}
+  if(tab==='coach'&&window.COACH){try{COACH.bind();}catch(e){console.log('coach',e);}}
+  if(window.TSCN){if((tab==='plan'||tab==='coach')&&window.PSCN){try{PSCN.bind(C);}catch(e){console.log('pscn',e);}}else TSCN.dropGroup('plan');}
   if(tab==='outlook'&&window.OAV&&!document.getElementById('oavcard')){try{const m=document.getElementById('main'),f=m.firstElementChild;(f||m).insertAdjacentHTML(f?'afterend':'afterbegin',OAV.card(C));}catch(e){console.log('oav',e);}}
   if(tab==='outlook'&&window.FPS&&!document.getElementById('fpocard')){try{const o=document.getElementById('oavcard');if(o)o.insertAdjacentHTML('afterend',FPS.outlookCard(C));}catch(e){console.log('fps outlook',e);}}
   if(tab==='news'&&!document.getElementById('heurcard')){try{document.getElementById('main').insertAdjacentHTML('afterbegin',heurCard());}catch(e){console.log('hq2 heur',e);}}
@@ -435,8 +436,7 @@ window.HQ2after=function(C){const g=grpOf(tab);document.body.dataset.grp=g[0];se
   document.querySelectorAll('[data-np]').forEach(b=>b.onclick=()=>{H.needPos=b.dataset.np||null;H.focus=null;render();});
   const pk=document.getElementById('pkok');if(pk)pk.onchange=()=>{H.pkOK=pk.checked;render();};
   const cf=document.getElementById('clrfocus');if(cf)cf.onclick=()=>{H.focus=null;render();};};
-document.addEventListener('click',e=>{const b=e.target.closest('[data-shop]');if(!b)return;H.focus=b.dataset.shop;H.needPos=null;const m=document.getElementById('modal');if(m)m.classList.remove('on');
-  const C=compute();tab=C&&C.owner[H.focus]==S.meRid?'plan':'plan';render();scrollTo(0,0);});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-shop]');if(!b)return;e.preventDefault();H.coachFocus=b.dataset.shop;const m=document.getElementById('modal');if(m)m.classList.remove('on');tab=window.COACH?'coach':'plan';H.focus=b.dataset.shop;render();scrollTo(0,0);});   /* Dec 8, 2026: the player finder answers this */
 /* refresh stale prospect notes with 2026 college box-score lines (pstat.js), so the draft cards show current production */
 function freshProf(){if(H._pf||typeof PROF==='undefined'||!window.PSTAT)return;H._pf=1;
   const fix={"Cam Coleman":"Market still has him around 1.07–1.10 (KTC #6 and The Big Board #7 as of Nov 27–28), but the production isn't there: about 41 receiving yards a game, 60+ yards in only 3 of 10 games, and about 26 a game over his last three. Let someone else pay the 1st-round price; your board has him #18.",
@@ -455,15 +455,51 @@ function jumpTargets(){const SEL='.card,.hm-card,.rc-top,details > summary.card'
   const h=[...c.querySelectorAll('h2,h3,h4')].find(x=>x.closest(SEL)===c);if(!h)return;
   const hc=h.cloneNode(true);hc.querySelectorAll('.pill,.tag,.dtag,.note').forEach(x=>x.remove());const t=(hc.textContent||'').replace(/[▾▸]/g,'').replace(/\s+/g,' ').trim();if(t&&t.length>1)out.push({c,t:t.length>48?t.slice(0,46)+'…':t});});return out;}
 /* small flow fixes (Joe, Dec 8, 2026: "make sure everything flows through") */
+/* fold a card on every screen size: its heading toggles it, a one-line summary shows while closed (Dec 8, 2026) */
+function foldCard(card,sum,open){if(!card||card.dataset.xf||window.__noFold)return;   /* __noFold: set only by older text-reading checks */const h=[...card.querySelectorAll('h2,h3,h4')].find(x=>x.closest('.card')===card);if(!h)return;card.dataset.xf='1';card.classList.add('xf');if(!open)card.classList.add('xf-closed');
+  if(sum)h.insertAdjacentHTML('afterend',`<p class="note xf-sum">${sum}</p>`);h.classList.add('xf-h');h.addEventListener('click',ev=>{if(ev.target.closest('a,button,select,input'))return;card.classList.toggle('xf-closed');});}
+/* Team Outlook at a glance: ranks, points, gap to the median, biggest hole, one button to the moves that fix it */
+function outlookGlance(C){const ol=outlook(C),me=S.meRid;const need=POS.map(p=>{const v=posStr(C,me,1)[p],m=C.teams.map(t=>posStr(C,t.rid,1)[p]).sort((a,b)=>a-b);return{p,gap:v-m[Math.floor(m.length/2)]};}).sort((a,b)=>a.gap-b.gap)[0];
+  const t=YRS.map((y,i)=>{const o=ol[me][i];const r=o.rk||o.rank;const d=o.total-ol.med[i];return`<div class="tile"><div class="k">${y}</div><div class="v">#${r||'–'}${o.floor?'<span class="note" style="font-size:12px"> or better</span>':''}</div><div class="s">${f1(o.total)} pts/wk · ${d>=0?'+':''}${f1(d)} vs median</div></div>`;}).join('');
+  const best=YRS.map((y,i)=>({y,r:ol[me][i].rk||ol[me][i].rank||99})).sort((a,b)=>a.r-b.r)[0];
+  return`<div class="card ol-glance"><h3>📈 Outlook at a glance</h3><div class="tiles ol-t3" style="margin:8px 0">${t}</div>
+   <p style="margin:6px 0"><b>Your window: ${best.y}</b> (projected #${best.r}). ${need.gap<=-1?`Biggest hole in 2028: <b>${need.p}</b> (${f1(need.gap)} pts/wk vs the median team).`:`No real hole in 2028: every position within 1 pt/wk of the median team.`}</p>
+   <div class="row" style="gap:8px"><button class="g" data-go="coach">See the moves that fix it →</button><button class="g" data-go="y28">Build a 2027 lineup</button></div>
+   <p class="note" style="margin:6px 0 0">Ranks are the trustworthy part: projected #1–3 two to three years out finished top 4 about 6 times in 10 in tested leagues ${DHQ.tag('base rate')}. Every section below folds open with a tap.</p></div>`;}
+/* Trade Lab: one clean card on top (faces, both sides, price, your 2028-29 lineup change, verdict); the full analysis folds below */
+function tradeGlance(C){if(!window.TSCN||!trade||!trade.sel||!trade.sel.size)return'';const a=trade.a,b=trade.b,sel=TSCN.norm(C,trade.sel);
+  const side=rid=>[...sel].filter(k=>{const pk=C.picks.find(p=>p.key===k);return(pk?pk.own:C.owner[k])==rid;});
+  const it=k=>{const pk=C.picks.find(p=>p.key===k);if(pk)return`<div class="co-a"><span class="co-pk">${esc(pk.y===C.years[0]&&pk.code?pk.code:pk.y+' R'+pk.rd)}</span><div><b>${esc(pk.label)}</b><div class="note">pick · ${f1(DHQ.pick(pk,'market'))}</div></div></div>`;
+    return`<div class="co-a">${DHQ.nflFace(k,'m')}<div><a href="#" class="pl" data-pid="${esc(k)}"><b>${esc(nm(k))}</b></a><div class="note">${pp(k)} · ${esc((DATA.players[k]||[])[2]||'')} · ${f1(DHQ.player(C,k,'market'))}</div></div></div>`;};
+  const pr=TSCN.price(C,a,b,sel);const sig=TSCN.sig(C,a,b,sel),r=TSCN._res[sig];const SM=r&&!r.err?TSCN.summary(C,a,b,sel,r.R):null;const me=a==S.meRid?'A':b==S.meRid?'B':'A';
+  const give=me==='A'?side(a):side(b),get=me==='A'?side(b):side(a),gv=me==='A'?pr.bGives:pr.aGives,yv=me==='A'?pr.aGives:pr.bGives;
+  const rowTxt=i=>{if(!SM)return'<span class="note">checking…</span>';const x=SM.rows[i];if(x.p)return'<span class="note">partial</span>';const f=x['full'+me],q=x['adj'+me].mean;return`<b>${f>=0?'+':''}${f1(f)}</b> <span class="note">(${q>=0?'+':''}${f1(q)} with injuries)</span>`;};
+  const v=SM?SM['verdict'+me]:null;
+  return`<div class="card co-top" id="tlglance" data-sig="${TSCN.hid(sig)}"><h3>⚖️ This trade</h3>
+   <div class="co-sides" style="margin-top:8px"><div><div class="co-l">You give</div>${give.map(it).join('')||'<span class="note">nothing yet</span>'}</div><div class="co-arrow">⇄</div><div><div class="co-l">You get</div>${get.map(it).join('')||'<span class="note">nothing yet</span>'}</div></div>
+   <div class="co-num"><span>Market value: give <b>${f1(yv)}</b> · get <b>${f1(gv)}</b> <span class="note">(${yv?((gv/yv-1)*100>=0?'+':'')+Math.round((gv/yv-1)*100)+'%':'–'})</span></span></div>
+   <div class="co-num"><span>Your lineup 2028 ${rowTxt(1)}</span><span>2029 ${rowTxt(2)}</span><span class="note">pts/wk</span></div>
+   <div style="margin-top:6px">${v?`${TSCN.vpill(v)} <span class="note">${esc(v.text)}</span>`:'<span class="note">Running the hold-vs-trade check…</span>'}</div></div>`;}
 function flowFix(){const m=document.getElementById('main');if(!m)return;
+  if(tab==='outlook'&&!m.querySelector('.ol-glance')){const C=compute();const first=m.querySelector('.hero,.card');if(first){first.insertAdjacentHTML('beforebegin',outlookGlance(C));m.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{tab=b.dataset.go;render();scrollTo(0,0);});}
+    const hero=m.querySelector('.hero');if(hero&&/Your window/.test(hero.textContent))hero.style.display='none';   /* the glance card says it */
+    const SUM={'Availability-aware':'Same ranks with injuries and byes simulated.','Your 2028–29 picks':'Optional: count your future picks as typical rookies.','How far to trust':'Tested on 147 real leagues: trust the order, not the exact points.','Every team':'All 12 teams, 2027–2029, with pick value.','Every team\'s lineup':'All 12 teams, 2027–2029, with pick value.','Your players, year by year':'Each player\'s projected points, peak and sell-by year.','How accurate':'Rolling test of the projections, 2021–2025.'};
+    const foldAll=()=>m.querySelectorAll('.card').forEach(c=>{if(c.classList.contains('ol-glance')||c.parentElement.closest('.card')||c.tagName==='DETAILS'||c.closest('details'))return;const h=(c.querySelector('h2,h3')||{}).textContent||'';if(!h||/Projected starting lineup|Your strength by position/.test(h))return;
+      const k=Object.keys(SUM).find(x=>h.includes(x));foldCard(c,k?SUM[k]:'',false);});
+    foldAll();[800,2500,6000].forEach(t=>setTimeout(()=>{if(tab==='outlook')foldAll();},t));}   /* the availability card fills in later */
+  if(tab==='trade'&&window.TSCN&&trade&&trade.sel&&trade.sel.size){const C=compute();const old=document.getElementById('tlglance');const html=tradeGlance(C);if(old)old.outerHTML=html;else{const first=m.querySelector('.card');if(first)first.insertAdjacentHTML('beforebegin',html);}
+    const wrap=()=>{const tc=document.getElementById('tscard');if(tc&&!tc.closest('details.tl-full')){const d=document.createElement('details');d.className='tl-full card';d.innerHTML='<summary style="cursor:pointer"><b>Full analysis</b> <span class="note">price, lineup impact under both assumptions, required cuts, uncertainty</span></summary>';d.open=!!window._tlOpen;d.addEventListener('toggle',()=>{window._tlOpen=d.open;});tc.parentNode.insertBefore(d,tc);d.appendChild(tc);tc.style.border='0';tc.style.padding='0';tc.style.margin='8px 0 0';}
+      const g=document.getElementById('tlglance'),f=m.querySelector('.card:not(#tlglance)');if(g&&f&&g.compareDocumentPosition(f)&Node.DOCUMENT_POSITION_PRECEDING)f.before(g);};   /* glance stays on top */
+    setTimeout(wrap,0);clearInterval(window._tlg);const sig0=(document.getElementById('tlglance')||{}).dataset?.sig;window._tlg=setInterval(()=>{if(tab!=='trade'){clearInterval(window._tlg);return;}const el=document.getElementById('tlglance');if(!el){clearInterval(window._tlg);return;}
+      wrap();const nh=tradeGlance(compute());if(!/Running the hold-vs-trade check/.test(nh)){el.outerHTML=nh;wrap();clearInterval(window._tlg);}},700);}
   if(tab==='values'){const cs=[...m.querySelectorAll(':scope > .card')];const src=cs.find(c=>/Where these numbers come from/.test((c.querySelector('h2,h3')||{}).textContent||''));if(src&&src!==cs[cs.length-1])m.appendChild(src);}   /* list first */
   if(tab==='watch'){const e=[...m.querySelectorAll('.card')].find(c=>/watchlist is empty/i.test(c.textContent));if(e&&!e.querySelector('[data-go]')){e.insertAdjacentHTML('beforeend','<p style="margin-top:10px"><button class="g" data-go="prospects">Open 2027 Prospects →</button> <button class="g" data-go="values">Browse all players →</button></p>');e.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{tab=b.dataset.go;render();scrollTo(0,0);});}}
   if(tab==='prospects'){const intro=[...m.querySelectorAll('.card,.hero')].find(c=>/2027 rookie class/.test(c.textContent)&&/Tap a player for his card/.test(c.textContent));
     if(intro&&!intro.dataset.short){intro.dataset.short='1';const body=intro.innerHTML;intro.innerHTML=`<p style="margin:0">🎓 <b>2027 rookie class</b> · tap a player for his card · ⇄ Compare 2–4 players</p><details class="pf-more"><summary class="note" style="cursor:pointer">How this list works (order, ages, availability)</summary><div style="margin-top:6px">${body}</div></details>`;}}}
 /* faces + team logos in the key lists (Joe, Dec 7, 2026): roster, Draft board, Prospects, Players list, Trade Lab. Long tables elsewhere stay text. */
-const FACE_TABS=new Set(['team','rookie','prospects','values','trade']);
+const FACE_TABS=new Set(['team','rookie','prospects','values','trade','coach']);
 function faceLists(){if(!FACE_TABS.has(tab)||!window.DHQ||!DHQ.face)return;const m=document.getElementById('main');if(!m)return;
-  m.querySelectorAll('a.pl[data-pid]:not([data-fc]),a.pl[data-pl]:not([data-fc])').forEach(a=>{a.dataset.fc='1';if(a.closest('.pf'))return;
+  m.querySelectorAll('a.pl[data-pid]:not([data-fc]),a.pl[data-pl]:not([data-fc])').forEach(a=>{a.dataset.fc='1';if(a.closest('.pf,.co-a'))return;   /* trade cards draw their own faces */
     const h=a.dataset.pid?DHQ.nflFace(a.dataset.pid,'s'):DHQ.proFace(a.dataset.pl,'s');a.insertAdjacentHTML('beforebegin',h);});
   m.querySelectorAll('label input[data-key^="p"]:not([data-fc])').forEach(i=>{i.dataset.fc='1';const id=i.dataset.key.slice(1);const pos=i.parentElement.querySelector('.pos');
     (pos||i).insertAdjacentHTML('afterend',' '+DHQ.nflFace(id,'s'));});}
@@ -473,7 +509,7 @@ function wayfind(){const sn=document.getElementById('subnav');if(!sn)return;cons
     document.addEventListener('click',e=>{if(L.classList.contains('open')&&!e.target.closest('#jumpl,.sn-j'))L.classList.remove('open');});}
   L.classList.remove('open');const T=isPhone()?jumpTargets():[];if(jb){jb.hidden=T.length<3;jb.onclick=()=>{
     const T2=jumpTargets();L.innerHTML=T2.map((x,i)=>`<button type="button" data-jx="${i}">${esc(x.t)}</button>`).join('');
-    L.querySelectorAll('[data-jx]').forEach(b=>b.onclick=()=>{const x=T2[+b.dataset.jx];L.classList.remove('open');const d=x.c.closest('details');if(d)d.open=true;x.c.classList.remove('folded');
+    L.querySelectorAll('[data-jx]').forEach(b=>b.onclick=()=>{const x=T2[+b.dataset.jx];L.classList.remove('open');const d=x.c.closest('details');if(d)d.open=true;x.c.classList.remove('folded');x.c.classList.remove('xf-closed');
       scrollTo({top:x.c.getBoundingClientRect().top+scrollY-(sn.offsetHeight+8),behavior:'smooth'});});
     L.style.top=(Math.max(0,sn.getBoundingClientRect().bottom)+6)+'px';L.classList.toggle('open');};}
   let up=document.getElementById('totop');if(!up){up=document.createElement('button');up.id='totop';up.type='button';up.setAttribute('aria-label','Back to top');up.textContent='↑';up.onclick=()=>scrollTo({top:0,behavior:'smooth'});document.body.appendChild(up);
@@ -483,6 +519,8 @@ const st=document.createElement('style');st.textContent=`
 #nav button.hood{margin-left:auto;font-weight:600;color:var(--mute)}
 #subnav{display:flex;gap:6px;padding:10px 22px 0;align-items:center}#subnav.one{display:none}#subnav .sn-chips{display:flex;gap:6px;overflow-x:auto;-webkit-overflow-scrolling:touch;flex:1;min-width:0;scrollbar-width:none}#subnav .sn-chips::-webkit-scrollbar{display:none}#subnav .chip{white-space:nowrap;padding:5px 12px;font-size:12.5px}
 #subnav .sn-j,#subnav .sn-g,#totop,#jumpl{display:none}
+.ol-t3{grid-template-columns:repeat(3,1fr)!important;gap:6px!important}.ol-t3 .tile{padding:8px!important}.ol-t3 .s{font-size:11.5px}
+.xf-h{cursor:pointer;position:relative;padding-right:26px}.xf-h::after{content:'▾';position:absolute;right:2px;top:2px;color:var(--mute);font-size:16px}.xf-closed>.xf-h::after{content:'▸'}.xf-sum{margin:2px 0 0}.xf:not(.xf-closed)>.xf-sum{display:none}.xf-closed>*:not(.xf-h):not(.xf-sum){display:none!important}.xf-closed{padding-bottom:12px!important}
 @media(max-width:760px){header.top{padding:10px 12px!important;display:flex!important;flex-wrap:wrap;align-items:center;gap:8px}header.top .brand{gap:8px;flex:1;min-width:0}
  header.top .mark{width:34px!important;height:34px!important;font-size:13px!important;border-radius:9px!important}header.top h1{font-size:19px!important;margin:0}#hsub,#sync,header label[for=meSel]{display:none!important}
  header .hdr-r{display:flex!important;flex-direction:row!important;align-items:center;gap:6px;margin:0!important;width:auto}header .hdr-r .row{margin:0!important}
@@ -529,4 +567,5 @@ details.card summary{cursor:pointer}
 @media(max-width:760px){.ptabs{top:-16px}.ptabs button{flex:1;padding:12px 4px}#subnav{padding:8px 12px 0}.plan-g{grid-template-columns:1fr}.hb-r{grid-template-columns:90px 1fr 84px;font-size:13px}#nav{display:none}.hero{padding:14px}}
 `;document.head.appendChild(st);
 HQ2init();if(window.LEAGUE&&(tab==='setup'||tab==='team'))tab='home';render();
+window.HQ2fn={planTrades,gain,pkgV,outlook,posStr,mval,npv,pj,nm,pp,mp,YRS,H};   /* for coach.js (Dec 8, 2026) */
 })();
