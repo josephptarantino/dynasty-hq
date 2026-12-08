@@ -149,6 +149,7 @@ select.lu{max-width:300px}
 <script src="bio.js"></script>
 <script src="roles.js"></script>
 <script src="faces.js"></script>
+<script src="pvals.js"></script>
 <script src="opp.js"></script>
 <script src="core.js"></script>
 <script>
@@ -616,6 +617,7 @@ function openProfile(name){const r=rook(name);if(!r)return;const [n,pos,school,a
      <div class="tile"><div class="k">Tier</div><div class="v" style="font-size:15px">${TIERS[tierOf(avg)][1]}</div><div class="s">avg #${avg.toFixed(1)} ≈ pick ${pickCode(avg)}</div></div>
      <div class="tile"><div class="k">Market price ${DHQ.tag('market')}</div><div class="v">${mp.price!=null?f1(mp.price):'–'}</div><div class="s">${mp.typ?`value of pick ${mp.typ}, where he usually goes`:'no consensus rank'}</div></div>
      <div class="tile"><div class="k">NFL big board ${DHQ.tag('market')}</div><div class="v">${pi.known?'#'+pi.rank:'–'}</div><div class="s">${pi.known?'Stick to the Model, '+esc(fmtD(((MODEL.pros[n]||{}).psrc||{}).date||'')):'not on the latest pull'}</div></div></div>
+    ${window.PRANK?PRANK.cardBox(n):''}
     ${mine}
     ${window.DPK?DPK.profileTop(n):''}
     ${p.take&&!window.DPK?`<p class="pf-take">${esc(p.take)}</p>`:''}
@@ -1003,13 +1005,13 @@ function sortable(id,rows,cols,defKey,defDir=-1){const k=sortK[id]||{k:defKey,d:
 document.addEventListener('click',e=>{const th=e.target.closest('th[data-k]');if(!th)return;const id=th.closest('table').dataset.sid;const c=sortK[id]||{};const asc=['ecr','ep','ros','name','pos'].includes(th.dataset.k);sortK[id]={k:th.dataset.k,d:c.k===th.dataset.k?-c.d:(asc?1:-1)};render();});
 function rowsFor(C,ids,extra={}){return ids.map(id=>{const i=C.info[id]||{p:P(id),call:['DEPTH','']};const p=i.p,v=C.vals[id]||0;
   return Object.assign({id,name:p.n,pos:p.p,team:p.t,age:i.age?+i.age.toFixed(1):null,mv:p.mv,ecr:p.ecr??999,ep:p.ep??999,ros:p.ros??999,ktc:p.ktr??999,t4:p.t4,sp:p.sp,val:v,adj:S.adj[id]||0,call:i.call[0],why:i.call[1],owner:C.byRid[C.owner[id]]?.name||'',_cls:C.owner[id]==S.meRid?'me':''},extra[id]||{});});}
-const COLS=[{k:'name',l:'Player',f:r=>`<a href="#" class="pl" data-pid="${esc(r.id)}">${esc(r.name)}</a>`},{k:'pos',l:'Pos',f:r=>posTag(r.pos)},{k:'team',l:'NFL'},{k:'age',l:'Age',n:1,f:r=>r.age??'–'},
- {k:'ecr',l:'Overall',n:1,tip:'Dynasty 1QB consensus overall rank',f:r=>r.ecr<999?`#${r.ecr}`:'<span class="note">NR</span>'},
- {k:'ep',l:'Pos rank',n:1,tip:'Dynasty 1QB consensus positional rank',f:r=>r.ep<999?`${r.pos}${r.ep}`:'<span class="note">NR</span>'},
+const COLS=[{k:'name',l:'Player',f:r=>r.pro?`<a href="#" class="pl" data-pl="${esc(r.pro)}">${esc(r.name)}</a>`:`<a href="#" class="pl" data-pid="${esc(r.id)}">${esc(r.name)}</a>`},{k:'pos',l:'Pos',f:r=>posTag(r.pos)},{k:'team',l:'NFL'},{k:'age',l:'Age',n:1,f:r=>r.age??'–'},
+ {k:'ecr',l:'Overall',n:1,tip:'Dynasty 1QB consensus overall rank',f:r=>r.pro?`<span title="Estimated range #${r.est.ovrHi}–#${r.est.ovrLo}">~#${r.ecr}</span>`:r.ecr<999?`#${r.ecr}`:'<span class="note">NR</span>'},
+ {k:'ep',l:'Pos rank',n:1,tip:'Dynasty 1QB consensus positional rank',f:r=>r.pro?`<span title="Estimated range ${r.pos}${r.est.prHi}–${r.pos}${r.est.prLo}">~${r.pos}${r.ep}</span>`:r.ep<999?`${r.pos}${r.ep}`:'<span class="note">NR</span>'},
  {k:'ktc',l:'KTC',n:1,tip:'KeepTradeCut dynasty 1QB overall rank',f:r=>r.ktc<999?`#${r.ktc}`:'<span class="note">NR</span>'},
  {k:'ros',l:'Win-now',n:1,tip:'Rest-of-season PPR overall rank: what contenders care about',f:r=>r.ros<999?`#${r.ros}`:'<span class="note">–</span>'},
  {k:'t4',l:'Market trend',n:1,tip:'Change in dynasty market value over ~4 weeks',f:r=>`${spark(r.sp)} ${trendTxt(r.t4)}`},
- {k:'mv',l:'Market',n:1,tip:'FantasyPros 45% · KTC 35% · FantasyCalc 20% (1QB). ⚑ = one source values him at least twice another (hover for each number)',f:r=>{const q=srcVals(DATA.players[r.id]||[]);return`<span title="${esc(q.tip)}">${f1(r.mv)}${q.disagree?' <span class="pl-hi" style="cursor:help">⚑</span>':''}</span>`;}},{k:'val',l:'My value',n:1,f:r=>`<b>${f1(r.val)}</b>`},{k:'call',l:'Call (untested rule)',tip:'Rule of thumb on age, rank and value trend: not backtested',f:r=>`<span title="${esc(r.why)}">${callTag(r.call)}</span>`}];
+ {k:'mv',l:'Market',n:1,tip:'FantasyPros 45% · KTC 35% · FantasyCalc 20% (1QB). ⚑ = one source values him at least twice another (hover for each number)',f:r=>{if(r.pro)return`<span title="Estimate: range ${f1(r.est.lo)}–${f1(r.est.hi)}">${f1(r.mv)} <span class="note">est.</span></span>`;const q=srcVals(DATA.players[r.id]||[]);return`<span title="${esc(q.tip)}">${f1(r.mv)}${q.disagree?' <span class="pl-hi" style="cursor:help">⚑</span>':''}</span>`;}},{k:'val',l:'My value',n:1,f:r=>`<b>${f1(r.val)}</b>`},{k:'call',l:'Call (untested rule)',tip:'Rule of thumb on age, rank and value trend: not backtested',f:r=>r.pro?PRANK.flagPill(r.pro,true):`<span title="${esc(r.why)}">${callTag(r.call)}</span>`}];
 
 function vSetup(C){
   const st=(k,label)=>S[k]?`<div class="status ok">✔ ${label} loaded</div>`:`<div class="status no">Waiting for paste…</div>`;
@@ -1134,13 +1136,17 @@ function vLeague(C){
   <p class="note"><b>Power # and Window use market value</b> (neutral, same formula for every team). "Your value" applies your settings (age tilt, pick boost, adjustments) and is shown only for reference. <b>Contender / Middle / Rebuilder</b> describe each roster (standings and market value) ${DHQ.heurPill('Team mode: a rule of thumb on standings and market value')}. They say nothing tested about how any manager responds to offers.</p></div>
   <div class="card scroll"><h3>🔎 Players to investigate ${DHQ.heurPill('Selection (rule of thumb, not backtested): RB/WR/TE/QB on other teams, age 24.5 or younger, dynasty consensus top 130. Ordered by your value, raised 25% if the owner is contending, 20% if his market value fell 10%+ in 4 weeks, 10% if his rest-of-season rank is far below his dynasty rank. Uses no breakout, opportunity or value-driver model output.')}</h3><p class="note" style="margin-top:0">A list to look into, not a recommendation to buy. Selection (rule of thumb, not backtested): RB/WR/TE/QB on other teams, age 24.5 or younger, dynasty consensus top 130. Ordered by your value, raised 25% if the owner is contending, 20% if his market value fell 10%+ in 4 weeks, 10% if his rest-of-season rank is far below his dynasty rank. Uses no breakout, opportunity or value-driver model output.</p>${sortable('buy',buyTargets(C,15),[{k:'name',l:'Player'},{k:'pos',l:'Pos',f:r=>posTag(r.pos)},{k:'age',l:'Age',n:1},{k:'ecr',l:'Overall',n:1,f:r=>'#'+r.ecr},{k:'ep',l:'Pos rank',n:1,f:r=>r.pos+r.ep},{k:'t4',l:'Trend',n:1,f:r=>trendTxt(r.t4)},{k:'val',l:'My value',n:1,f:r=>f1(r.val)},{k:'owner',l:'Owner'},{k:'why2',l:'Why he is listed'}],'score')}</div>${oppCard(C)}${volumeCard(C)}${window.RADAR?RADAR.card(C):breakoutRadar(C)}`;}
 function vValues(C){
-  const rows=rowsFor(C,Object.keys(C.vals)).filter(r=>(filt.pos==='ALL'||r.pos===filt.pos)&&(filt.owner==='ALL'||C.owner[r.id]==filt.owner)&&(!filt.q||r.name.toLowerCase().includes(filt.q.toLowerCase())));
+  /* 2027 prospects switch (Joe, Dec 8, 2026; docs/PROSPECT_VALUE_RULES.md): estimates shown in the rankings only, never in team values */
+  const PRO=filt.pros||'off';const pros=window.PRANK&&PRO!=='off'?PRANK.rows(C):[];
+  const rows=(PRO==='only'?[]:rowsFor(C,Object.keys(C.vals))).concat(pros).filter(r=>(filt.pos==='ALL'||r.pos===filt.pos)&&(filt.owner==='ALL'||C.owner[r.id]==filt.owner||(r.pro&&PRO==='only'))&&(!filt.q||r.name.toLowerCase().includes(filt.q.toLowerCase())));
   return`${sourcesCard()}<div class="row"><select id="fpos">${['ALL',...POS].map(p=>`<option ${filt.pos===p?'selected':''}>${p}</option>`).join('')}</select>
    <select id="fown"><option value="ALL">All teams</option>${C.teams.map(t=>`<option value="${t.rid}" ${filt.owner==t.rid?'selected':''}>${esc(t.name)}</option>`).join('')}</select>
    <input type="text" id="fq" placeholder="Search a player" value="${esc(filt.q)}"><span class="note">Click a column header to sort.</span></div>
+  ${window.PRANK?`<div class="row" style="align-items:center;gap:10px"><span class="note"><b>2027 prospects</b></span><span class="pr-tog" role="group" aria-label="2027 prospects in the rankings">${[['off','Off'],['with','Include'],['only','Prospects only']].map(([k,l])=>`<button type="button" data-prt="${k}" class="${PRO===k?'on':''}">${l}</button>`).join('')}</span>${PRO!=='off'?`<span class="note">Blue rows = estimated spot (history + market) ${DHQ.tag('assumption','Estimate until the value sources list him after the NFL draft. Rankings only: never in team values, power rankings or Trade Lab')} · Call = model flag (not proven)</span>`:''}</div>`:''}
   <div class="card"><p class="note" style="margin-top:0">✏️ <b>Put your opinion in:</b> type a % in "My adj" (e.g. <b>20</b> = you think he's 20% better than the market, <b>-30</b> = you're out). It flows into every tab.</p>
-  <div class="scroll">${sortable('vals',rows,[...COLS,{k:'adj',l:'My adj %',n:1,f:r=>`<input type="number" class="adj" data-id="${r.id}" value="${r.adj||''}" placeholder="0">`},{k:'owner',l:'Owner'}],'ecr',1)}</div>${legend()}</div>`;}
+  <div class="scroll">${sortable('vals',rows,[...COLS,{k:'adj',l:'My adj %',n:1,f:r=>r.pro?'<span class="note">–</span>':`<input type="number" class="adj" data-id="${r.id}" value="${r.adj||''}" placeholder="0">`},{k:'owner',l:'Owner'}],'ecr',1)}</div>${legend()}</div>`;}
 after.values=()=>{const g=id=>document.getElementById(id);
+  document.querySelectorAll('[data-prt]').forEach(b=>b.onclick=()=>{filt.pros=b.dataset.prt;if(filt.pros!=='off'&&!(sortK.vals))sortK.vals={k:'mv',d:-1};render();});
   g('fpos').onchange=e=>{filt.pos=e.target.value;render()};g('fown').onchange=e=>{filt.owner=e.target.value;render()};
   g('fq').oninput=e=>{filt.q=e.target.value;clearTimeout(window._q);window._q=setTimeout(()=>{render();const i=g('fq');i.focus();i.setSelectionRange(i.value.length,i.value.length)},300)};
   document.querySelectorAll('.adj').forEach(i=>i.onchange=()=>{const v=+i.value||0;if(v)S.adj[i.dataset.id]=Math.max(-90,Math.min(200,v));else delete S.adj[i.dataset.id];save();const y=scrollY;render();scrollTo(0,y)});};
@@ -1297,6 +1303,6 @@ after.model=()=>{document.querySelectorAll('input[type=range]').forEach(i=>i.oni
   document.getElementById('mreset').onclick=()=>{M={...DEF_M};save();render()};const c=document.getElementById('clradj');if(c)c.onclick=()=>{S.adj={};save();render()};};
 render();
 </script>
-<script src="valpath.js"></script><script src="pstat.js"></script><script src="wlog.js"></script><script src="hq2.js"></script><script src="draftlab.js"></script><script src="draftpick.js"></script><script src="planner.js"></script><script src="radar_eval.js"></script><script src="p5facts.js"></script><script src="avail.js"></script><script src="scenario.js"></script><script src="outlook_avail.js"></script><script src="league_rules.js"></script><script src="rookie_hist.js"></script><script src="futpicks.js"></script><script src="trade_scn.js"></script><script src="plan_scn.js"></script><script src="radar.js"></script><script src="weekly.js"></script><script src="winchance.js"></script><script src="home.js"></script><script src="teampage.js"></script><script src="recap.js"></script><script src="recapview.js"></script><script src="formulas.js"></script>
+<script src="valpath.js"></script><script src="pstat.js"></script><script src="wlog.js"></script><script src="hq2.js"></script><script src="draftlab.js"></script><script src="draftpick.js"></script><script src="prank.js"></script><script src="planner.js"></script><script src="radar_eval.js"></script><script src="p5facts.js"></script><script src="avail.js"></script><script src="scenario.js"></script><script src="outlook_avail.js"></script><script src="league_rules.js"></script><script src="rookie_hist.js"></script><script src="futpicks.js"></script><script src="trade_scn.js"></script><script src="plan_scn.js"></script><script src="radar.js"></script><script src="weekly.js"></script><script src="winchance.js"></script><script src="home.js"></script><script src="teampage.js"></script><script src="recap.js"></script><script src="recapview.js"></script><script src="formulas.js"></script>
 </body>
 </html>
