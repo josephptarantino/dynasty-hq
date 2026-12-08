@@ -14,6 +14,25 @@
   };
   D.player = (C, id, measure) => measure === 'personal' ? (C.vals[id] || 0) : (C.mkt[id] != null ? C.mkt[id] : (window.DATA && DATA.players[id] && typeof mvB === 'function' ? mvB(DATA.players[id]) : 0));
   D.pick = (pk, measure) => measure === 'personal' ? (pk.v || 0) : (pk.mkt || 0);
+  /* ---------- faces and logos (Joe, Dec 7, 2026): loaded straight from Sleeper's / ESPN's image servers (nothing copied here);
+     a picture that does not load is removed and the initials badge underneath shows. ---------- */
+  D.IMG = { nfl: id => `https://sleepercdn.com/content/nfl/players/thumb/${id}.jpg`, nflTeam: t => `https://sleepercdn.com/images/team_logos/nfl/${String(t).toLowerCase()}.png`,
+    cfb: id => `https://a.espncdn.com/i/headshots/college-football/players/full/${id}.png`, cfbTeam: id => `https://a.espncdn.com/i/teamlogos/ncaa/500/${id}.png` };
+  const ini = n => String(n || '?').replace(/\b(Jr|Sr|II|III|IV)\.?$/i, '').split(/\s+/).filter(Boolean).map(w => w[0]).slice(0, 2).join('').toUpperCase();
+  D.face = (url, name, size, badge) => `<span class="av av-${size || 's'}" aria-hidden="true"><b data-i="${q(ini(name))}"></b>${url ? `<img class="avi" src="${q(url)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}${badge ? `<img class="avb" src="${q(badge)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}</span>`;
+  D.logo = (url, size) => url ? `<img class="lg lg-${size || 's'}" src="${q(url)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : '';
+  D.nflFace = (id, size) => { const r = window.DATA && DATA.players[id]; const t = r && r[2] && r[2] !== 'FA' ? r[2] : null;
+    return /^[A-Z]{2,3}$/.test(id) ? D.logo(D.IMG.nflTeam(id), size) : D.face(D.IMG.nfl(id), r ? r[0] : id, size, t ? D.IMG.nflTeam(t) : null); };
+  D.cfbId = school => ((window.FACES || {}).cfb || {})[school];
+  D.proFace = (name, size) => { const f = ((window.FACES || {}).pros || {})[name] || {}; return D.face(f.e ? D.IMG.cfb(f.e) : null, name, size, f.s ? D.IMG.cfbTeam(f.s) : null); };
+  if (typeof document !== 'undefined') {
+    document.addEventListener('error', ev => { const t = ev.target; if (t && t.tagName === 'IMG' && t.matches('.avi,.avb,.lg')) t.remove(); }, true);
+    try { const st = document.createElement('style'); st.textContent = `.av{position:relative;display:inline-flex;align-items:center;justify-content:center;flex:none;border-radius:50%;background:var(--panel2,#1c2430);border:1px solid var(--line,#283241);vertical-align:middle;overflow:visible}
+.av b{font:800 9px Inter,system-ui;color:var(--mute,#8b98a9)}.av b::before{content:attr(data-i)}.av .avi{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:50%;background:var(--panel2,#1c2430)}
+.av .avb{position:absolute;right:-3px;bottom:-3px;width:42%;height:42%;object-fit:contain;background:var(--panel,#151b24);border-radius:50%;padding:1px}
+.av-s{width:24px;height:24px;margin-right:6px}.av-m{width:34px;height:34px;margin-right:8px}.av-m b{font-size:11px}.av-l{width:64px;height:64px}.av-l b{font-size:20px}
+.lg{vertical-align:middle;object-fit:contain}.lg-s{width:18px;height:18px;margin-right:4px}.lg-m{width:24px;height:24px;margin-right:6px}`; document.head.appendChild(st); } catch (e) { }
+  }
   /* One simulated draft-day rank for a prospect (both draft simulators). Log-normal with the same average and spread as the consensus:
      a rank can never fall below zero, so a prospect only a few lists rank (average #53, spread 37) is no longer drawn at #1.
      Before Dec 7, 2026 this was mu + sd × z, which put such long shots at the 1.01 in about 7% of drafts each. z = a standard normal draw. */

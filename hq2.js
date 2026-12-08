@@ -411,7 +411,7 @@ function heurCard(){return`<div class="card" id="heurcard"><h3>What's tested and
   ${DHQ.HEURISTICS.map(([a,b])=>`<div class="li"><b>${esc(a)}</b><div class="why">${esc(b)}</div></div>`).join('')}
   <p class="note">Your current settings: age tilt ${M.tilt}, pick boost ×${M.pickBoost}, source weights FantasyPros ${M.wFP??.45} · KTC ${M.wKTC??.35} · FantasyCalc ${M.wFC??.2}, position weights QB ${M.QB} · RB ${M.RB} · WR ${M.WR} · TE ${M.TE}. These change <b>your value</b> only, never market value or team rankings.</p></div>`;}
 window.HQ2ol={outlook:C=>outlook(C),pools:(C,rid,i,ids)=>pools(C,rid,i,ids),YRS};   /* read-only access for the availability preview (outlook_avail.js) */
-window.HQ2after=function(C){const g=grpOf(tab);document.body.dataset.grp=g[0];setTimeout(wayfind,0);
+window.HQ2after=function(C){const g=grpOf(tab);document.body.dataset.grp=g[0];setTimeout(wayfind,0);setTimeout(faceLists,0);
   if(tab==='rookie'&&!document.getElementById('simcard')){try{const s1=document.getElementById('hq2slot'),s2=document.getElementById('hq2slot2');
     /* Draft tab layout: key cards first; the evidence and source tables sit behind one Details toggle (nothing removed) */
     const evsrc=window.PL?`<details id="evsrc" style="margin:10px 0"><summary class="card" style="cursor:pointer;margin:0"><h3 style="display:inline">Evidence and sources</h3> <span class="note">do rookie rankings predict production? · how fresh each source list is (tap to show)</span></summary>${PL.sourcesCard()}</details>`:'';
@@ -453,6 +453,13 @@ function jumpTargets(){const SEL='.card,.hm-card,.rc-top,details > summary.card'
   if(c.matches('details > summary.card')===false&&c.parentElement&&c.parentElement.closest&&c.parentElement.closest('#main .card,#main .hm-card'))return;   /* a card inside a card is not its own section */
   const h=[...c.querySelectorAll('h2,h3,h4')].find(x=>x.closest(SEL)===c);if(!h)return;
   const hc=h.cloneNode(true);hc.querySelectorAll('.pill,.tag,.dtag,.note').forEach(x=>x.remove());const t=(hc.textContent||'').replace(/[▾▸]/g,'').replace(/\s+/g,' ').trim();if(t&&t.length>1)out.push({c,t:t.length>48?t.slice(0,46)+'…':t});});return out;}
+/* faces + team logos in the key lists (Joe, Dec 7, 2026): roster, Draft board, Prospects, Players list, Trade Lab. Long tables elsewhere stay text. */
+const FACE_TABS=new Set(['team','rookie','prospects','values','trade']);
+function faceLists(){if(!FACE_TABS.has(tab)||!window.DHQ||!DHQ.face)return;const m=document.getElementById('main');if(!m)return;
+  m.querySelectorAll('a.pl[data-pid]:not([data-fc]),a.pl[data-pl]:not([data-fc])').forEach(a=>{a.dataset.fc='1';if(a.closest('.pf'))return;
+    const h=a.dataset.pid?DHQ.nflFace(a.dataset.pid,'s'):DHQ.proFace(a.dataset.pl,'s');a.insertAdjacentHTML('beforebegin',h);});
+  m.querySelectorAll('label input[data-key^="p"]:not([data-fc])').forEach(i=>{i.dataset.fc='1';const id=i.dataset.key.slice(1);const pos=i.parentElement.querySelector('.pos');
+    (pos||i).insertAdjacentHTML('afterend',' '+DHQ.nflFace(id,'s'));});}
 window.HQ2jump=()=>jumpTargets();   /* for tests */
 function wayfind(){const sn=document.getElementById('subnav');if(!sn)return;const jb=sn.querySelector('.sn-j');let L=document.getElementById('jumpl');
   if(!L){L=document.createElement('div');L.id='jumpl';L.setAttribute('role','menu');document.body.appendChild(L);

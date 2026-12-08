@@ -91,6 +91,8 @@ textarea{width:100%;height:70px;background:var(--panel2);color:var(--ink);border
 .pf-head{display:flex;gap:12px;align-items:center;padding-right:40px}.pf-head .pos{font-size:13px;padding:5px 8px}
 .pf-x{position:absolute;top:12px;right:12px;background:var(--panel2);border:1px solid var(--line);color:var(--ink);border-radius:8px;width:34px;height:34px;cursor:pointer;font-size:15px}
 .pf-take{font-size:15px;border-left:3px solid var(--acc);padding:6px 12px;margin:10px 0;background:var(--panel2);border-radius:0 8px 8px 0}
+.rl-who{display:flex;align-items:center;min-width:150px}.rl-who b{font-weight:700}
+.rl-pill{display:inline-block;border:1px solid;border-radius:999px;padding:1px 8px;font-size:12px;font-weight:700;white-space:nowrap}
 .pf-snap{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:10px 0;background:var(--panel2)}.pf-snap h3{margin:0 0 6px}
 .pf-kv{display:grid;grid-template-columns:110px 1fr;gap:8px;padding:4px 0;font-size:13.5px;border-top:1px solid var(--line)}.pf-kv:first-of-type{border-top:0}.pf-kv span{color:var(--mute)}.pf-kv b{font-weight:600}
 .pf-box{background:#173326;border:1px solid #24563e;border-radius:10px;padding:10px 12px;margin:6px 0 10px}
@@ -145,6 +147,8 @@ select.lu{max-width:300px}
 <script src="board.js"></script>
 <script src="prospects.js"></script>
 <script src="bio.js"></script>
+<script src="roles.js"></script>
+<script src="faces.js"></script>
 <script src="opp.js"></script>
 <script src="core.js"></script>
 <script>
@@ -574,8 +578,9 @@ function evalHeader(n,pos){const e=evalOf(n,pos);const L=TIERLINE[pos]||TIERLINE
    <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center">
     <span style="font:800 20px Inter;color:${col}">${esc(e.tag)}</span><span class="note">${desc}</span>
     <span style="margin-left:auto;font:800 18px Inter">27-${pos}${e.crk||'?'}</span></div>
-   ${e.best||e.worst?`<div style="margin-top:8px"><b style="color:var(--acc)">Best case (ceiling):</b> ${tw(e.best)}</div>
-   <div style="margin-top:4px"><b style="color:var(--bad)">Worst case (floor):</b> ${tw(e.worst)}</div>`:`<div class="note" style="margin-top:6px">Best / worst case: too few similar past prospects to name one (see Projection → How this tag is set).</div>`}</div>`;}
+   ${(()=>{const rb=window.roleBestWorst&&roleBestWorst(n);if(!rb)return'';const f=t=>`<b>${esc(t[0])}</b> <span class="note">(${t[1]}, pick #${t[2]})</span> → ${rolePill(rb.pos,t[4])} ${t[5]==null?'<span class="note">never a 6-game season in years 1–3</span>':`best season <b>${f1(t[5])} PPG</b>`}`;
+     return`<div style="margin-top:8px"><b style="color:var(--acc)">Best case:</b> ${f(rb.best)}</div><div style="margin-top:4px"><b style="color:var(--bad)">Worst case:</b> ${f(rb.worst)}</div><div class="note" style="margin-top:2px">Among the 6 past draftees most like him in college usage, drafted in a similar range ${DHQ.tag('base rate')} · full list on Scouting</div>`;})()||(e.best||e.worst?`<div style="margin-top:8px"><b style="color:var(--acc)">Best case (ceiling):</b> ${tw(e.best)}</div>
+   <div style="margin-top:4px"><b style="color:var(--bad)">Worst case (floor):</b> ${tw(e.worst)}</div>`:`<div class="note" style="margin-top:6px">Best / worst case: too few similar past prospects to name one (see Projection → How this tag is set).</div>`)}</div>`;}
 /* the long explanation of the tag, shown on the card's Projection tab */
 function evalHow(n,pos){const e=evalOf(n,pos);const L=TIERLINE[pos]||TIERLINE.WR;
   return`<details style="margin-top:10px"><summary class="note" style="cursor:pointer">How the ${esc(e.tag)} tag is set</summary><div class="note" style="margin-top:4px">Tag = realistic prime ceiling: the ${e.q}th-percentile career-best NFL season among his 12 closest college twins (similar college stats, same level of competition, similar projected draft slot; top-ranked prospects use a higher percentile${e.nudge?' '+DHQ.heurPill('College-twin ceiling nudge: percentile raised for top dynasty-consensus prospects; uses market rank, not tested'):''}) = <b>${e.ceil!=null?f1(e.ceil):'?'} PPG</b>.${e.nopick?' '+esc(DHQ.pickInfo(n).text):''} ${pos}1 line ${L[0]} · ${pos}2 ${L[1]} · ${pos}3 ${L[2]} PPG (${pos==='TE'||pos==='QB'?'top-6/12/'+(pos==='QB'?'20':'18'):'top-12/24/36'} finish, 2015–24 medians). Dart throw = NFL big-board rank outside the top 100${e.pick?` (he's #${e.pick}; the rank stands in for his draft slot, an untested assumption)`:''} or ceiling below the ${pos}3 line. 27-${pos}${e.crk||'?'} = his spot among ${pos}s on your 2027 board. Best case = the twin with the best NFL season; worst case = the twin who did worst among those with 3+ NFL years${e.best||e.worst?'':`. <b>No best / worst case is named for him:</b> fewer than the needed number of college twins have 3+ NFL years`}.</div></details>`;}
@@ -594,15 +599,16 @@ function openProfile(name){const r=rook(name);if(!r)return;const [n,pos,school,a
   /* Prospect card in 4 tabs (Joe, Dec 7, 2026): Overview = rank / tier / market price, there at my picks, scouting snapshot;
      Scouting = full file; Projection = what past draftees did; Details = every source, mocks, the full tables. Nothing removed, only moved. */
   const mp=window.PL&&PL.marketPrice?PL.marketPrice(n):{};const pi=DHQ.pickInfo(n);const sc=SCOUT[n];const parts=window.PL&&PL.parts?PL.parts(n,pos,r):null;
-  const snap=(sc||p.good||p.bad)?`<div class="pf-snap"><h3>🔎 Scouting snapshot</h3>
+  const snap=(sc||p.good||p.bad||roleTwins(n))?`<div class="pf-snap"><h3>🔎 Scouting snapshot</h3>
     ${sc?`<div class="pf-kv"><span>Size · speed</span><b>${esc(sc.size)}</b></div><div class="pf-kv"><span>Plays like</span><b>${esc(sc.style)}</b></div>${sc.comps.length?`<div class="pf-kv"><span>NFL comps</span><b>${sc.comps.map(c=>esc(c[0])).join(' · ')}</b></div>`:''}`:''}
+    ${(()=>{const o=window.roleTwins&&roleTwins(n);const L=o&&(o.twins_slot&&o.twins_slot.length?o.twins_slot:o.twins);return L?`<div class="pf-kv"><span>Same type as</span><b>${L.slice(0,3).map(t=>esc(t[0])).join(' · ')}</b></div>`:'';})()}
     ${(p.good||[]).length?`<div class="pf-kv"><span>Best trait</span><b>${esc(p.good[0])}</b></div>`:''}${(p.bad||[]).length?`<div class="pf-kv"><span>Main concern</span><b>${esc(p.bad[0])}</b></div>`:''}
     <button class="chip" data-pfgo="scout" style="margin-top:8px">Full scouting file →</button></div>`:'';
   const T=[['over','Overview'],['scout','Scouting'],['proj','Projection'],['det','Details']];const cur=T.some(t=>t[0]===openProfile.tab&&openProfile.who===n)?openProfile.tab:'over';openProfile.who=n;
   const pane=(k,h)=>`<div class="ppane" data-pane="${k}"${k===cur?'':' style="display:none"'}>${h}</div>`;
   const m=document.getElementById('modal');
   m.innerHTML=`<div class="pf pf-pro" role="dialog" aria-modal="true"><button class="pf-x" id="pfx" aria-label="Close">✕</button>
-   <div class="pf-head">${posTag(pos)}<div><h2>${esc(n)} ${starBtn(n)}</h2><div class="note">${esc(school)}${p.ht?` · ${esc(p.ht)}, ${esc(p.wt)} lbs`:''}</div></div></div>
+   <div class="pf-head">${DHQ.proFace(n,'l')}<div><h2>${posTag(pos)} ${esc(n)} ${starBtn(n)}</h2><div class="note">${DHQ.cfbId(school)?DHQ.logo(DHQ.IMG.cfbTeam(DHQ.cfbId(school)),'s'):''}${esc(school)}${p.ht?` · ${esc(p.ht)}, ${esc(p.wt)} lbs`:''}</div></div></div>
    <div class="ptabs">${T.map(([k,l])=>`<button class="${k===cur?'on':''}" data-pt="${k}">${l}</button>`).join('')}</div>
    ${pane('over',`${evalHeader(n,pos)}
     <div class="tiles" style="margin:12px 0">
@@ -614,7 +620,7 @@ function openProfile(name){const r=rook(name);if(!r)return;const [n,pos,school,a
     ${window.DPK?DPK.profileTop(n):''}
     ${p.take&&!window.DPK?`<p class="pf-take">${esc(p.take)}</p>`:''}
     ${snap}`)}
-   ${pane('scout',`${scoutFile(n)||'<p class="note">No scouting file in our sources yet.</p>'}
+   ${pane('scout',`${roleBlock(n,pos)}${scoutFile(n)||'<p class="note">No scouting file in our sources yet.</p>'}
     <div class="two"><div><h3>Strengths</h3><ul class="pf-list">${li(p.good)||'<li class="note">No scouting notes in our sources yet.</li>'}</ul></div>
     <div><h3>Concerns</h3><ul class="pf-list">${li(p.bad)||'<li class="note">None noted.</li>'}</ul></div></div>
     <h3>Production</h3><ul class="pf-list">${li(p.stats)||'<li class="note">No stats cited by our sources yet.</li>'}</ul>
@@ -653,7 +659,7 @@ function openPlayer(id){const C=compute();const p=P(id);if(!p||!p.n)return;const
     <p class="note">Closest of the ${pj?pj[3]:''} player-seasons since 2000 matched on age, scoring now and last year, career best, years in the league and draft slot. Green = weekly-starter level after; "out" = left the league.</p>`:'<p class="note">Not enough NFL games for historical comps yet.</p>';
   const five=m.tr?`<table class="heat" style="margin-top:6px"><tr>${PGY.map(y=>`<th>${y}</th>`).join('')}</tr><tr>${m.tr.map((t,k)=>`<td class="hc${m.sell===PGY[k]?' hs':''}" style="background:${heatBg(t[0],pos)}"><div class="hv">${t[0].toFixed(1)}</div><div class="ha">${m.age!=null?'age '+Math.floor(m.age+1+k):''}${t[3]!=null?' · '+pc100(t[3]):''}</div>${m.sell===PGY[k]?'<div class="hsb">SELL</div>':''}</td>`).join('')}</tr></table>`:'';
   document.getElementById('modal').innerHTML=`<div class="pf" role="dialog" aria-modal="true"><button class="pf-x" id="pfx" aria-label="Close">✕</button>
-   <div class="pf-head">${posTag(pos)}<div><h2>${esc(p.n)}</h2><div class="note">${esc(p.t||'')}${age?` · age ${age.toFixed(1)}`:''}${own?` · on ${esc(own)}`:''}</div></div></div>
+   <div class="pf-head">${DHQ.nflFace(id,'l')}<div><h2>${posTag(pos)} ${esc(p.n)}</h2><div class="note">${p.t&&p.t!=='FA'?DHQ.logo(DHQ.IMG.nflTeam(p.t),'s'):''}${esc(p.t||'')}${age?` · age ${age.toFixed(1)}`:''}${own?` · on ${esc(own)}`:''}</div></div></div>
    <h3 class="sec">📊 Real-life stats</h3>${statT}${hist}
    <h3 class="sec">💎 Dynasty stats</h3>
    <div class="tiles" style="margin:8px 0">
@@ -846,6 +852,37 @@ function colBlock(n,pos){const c=(MODEL.pros[n]||{}).col;if(!c)return'';
    <p style="margin-top:10px"><b>Level of competition:</b> ${esc(c.lvl||'')}. Twins only come from his level or one step away (an SEC/Big Ten player is never matched with a Group of 5 player), and the closer the level, the better the match.</p><h3 style="margin-top:10px">College twins: similar college stats AND similar draft slot (${MODEL.pros[n].pick?'board rank #'+MODEL.pros[n].pick+' used as the slot (assumption)':'no NFL big-board rank'})</h3>${MODEL.pros[n].pick?cl(c.same,'Player'):`<p class="note">${DHQ.missing('projected NFL pick')} ${esc(DHQ.pickInfo(n).text)}</p>`}
    <h3 style="margin-top:10px">College twins: similar college stats, any draft slot</h3>${cl(c.any,'Player')}
    <p class="note">Fantasy points are PPR (1 per catch, 0.1 per yard, 6 per TD; passing 0.04/yd, 4/TD, −2/INT). Stats are rebuilt from FBS play-by-play (cfbfastR), so they can be a few catches or a TD off official totals; FCS games aren't counted. Twins are matched on final-season PPG, best and final share of team production, yards per game and seasons played${R?`. Honest test on ${R.n} ${pos}s drafted 2015–23, scored on draft classes the model never saw: draft slot alone explains ${Math.round(R.r2_pick_only*100)}% of NFL outcomes, college stats alone ${Math.max(0,Math.round(R.r2_college_only*100))}%, both together ${Math.round(R.r2_pick_plus_college*100)}%. So far college production hasn't added anything beyond where a player is drafted; it's best used to judge which slot a player deserves.`:''}</p>`;}
+/* ---------- NFL role comparisons (Joe, Dec 7, 2026; rules docs/ROLE_TEST_RULES.md, written before results) ----------
+   Roles = groups of real NFL WR / RB seasons by how the player was used. Twins = past draftees with the most similar college usage.
+   Tested: neither the full role model nor any single college habit was PROVEN to predict NFL usage, so everything here is information,
+   labelled; WR college carries -> NFL carries was better in both test periods (promising, not proven). */
+const RLS=()=>window.ROLES||null;
+function roleName(pos,i){const R=RLS();if(!R)return'';return i===R.none_role?'No regular role (first 3 years)':((R.roles[pos]||{}).roles||[])[i]?.name||'?';}
+function rolePill(pos,i){const R=RLS();const none=i===R.none_role;const hue=none?'var(--mute)':['#3ddc97','#5aa9ff','#ffb547','#c38cff','#7fd1d1','#ff8fa3'][i%6];
+  return`<span class="rl-pill" style="border-color:${hue};color:${hue}">${esc(roleName(pos,i))}</span>`;}
+function roleTwins(n){const R=RLS();const o=R&&R.prospects[n];return o&&o.twins?o:null;}
+/* best / worst case = best and worst NFL outcome among the same-type twins drafted in a similar range (display rule in the rules doc) */
+function roleBestWorst(n){const o=roleTwins(n);if(!o||!o.twins_slot||!o.twins_slot.length)return null;const L=o.twins_slot.map(t=>({t,v:t[5]==null?-1:t[5]}));
+  L.sort((a,b)=>b.v-a.v);return{best:L[0].t,worst:L[L.length-1].t,pos:o.pos};}
+function roleBlock(n,pos){const R=RLS();if(!R||!['WR','RB'].includes(pos))return'';const o=R.prospects[n];
+  if(!o||!o.twins)return`<h3>🧬 NFL role comparison</h3><p class="note">${DHQ.missing('college usage data',o&&o.missing||'not matched')} No role twins for him yet.</p>`;
+  const tr=t=>`<tr><td><div class="rl-who">${DHQ.face(t[6]||null,t[0],'m',DHQ.cfbId(t[3])?DHQ.IMG.cfbTeam(DHQ.cfbId(t[3])):null)}<div><b>${esc(t[0])}</b><div class="note">${t[1]} · pick ${t[2]} · ${esc(t[3])}</div></div></div></td><td>${rolePill(pos,t[4])}<div class="note">${t[5]==null?'never a 6-game season':`best season ${f1(t[5])} PPG`}</div></td></tr>`;
+  const head=`<tr><th>Past draftee</th><th>Became (first 3 NFL years)</th></tr>`;
+  const mix=Object.entries(o.share).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`${rolePill(pos,+k)} <b>${v}</b> of ${o.twins.length}`).join(' &nbsp; ');
+  const F=R.college_features[pos];const tr2=R.traits.filter(t=>t.pos===pos);
+  const trait=k=>{const t=tr2.find(x=>x.college===k);if(!t)return'';const g1=t.development.gain_pct,g2=t.final.gain_pct;
+    return t.proven?DHQ.tag('forecast'):(g1>0&&g2>0?`<span class="pill heur" title="Better than draft slot alone in both test periods (${g1}% / ${g2}% smaller miss) but too few players to prove it (needs p ≤ ${t.holm_alpha}, got ${t.development.p_value})">promising, not proven</span>`:`<span class="note" title="Tested: did not carry into the NFL better than draft slot alone">no tested carry-over</span>`);};
+  const fmtv=(k,v)=>/share|catch|big|rz/.test(k)?Math.round(v*100)+'%':v.toFixed(1);
+  const prof=`<table class="stt"><tr><th>His final college season</th><th class="n">Value</th><th class="n">vs drafted ${pos}s</th><th>Carries into the NFL?</th></tr>${F.map(([k,l])=>`<tr><td>${esc(l)}</td><td class="n">${fmtv(k,o.v[k])}</td><td class="n">${o.pct[k]}th pct</td><td>${trait(k)}</td></tr>`).join('')}</table>`;
+  const legend=(R.roles[pos].roles||[]).map(r=>`<li>${rolePill(pos,r.id)} <span class="note">${r.n} NFL seasons · ${f1(r.ppg)} PPR/g · high: ${esc(r.high.join(', ')||'–')}${r.low.length?' · low: '+esc(r.low.join(', ')):''} · e.g. ${esc(r.examples.slice(0,4).map(e=>e[0]).join(', '))}</span></li>`).join('');
+  return`<h3>🧬 NFL role comparison ${DHQ.tag('base rate','What similar past draftees became. Not a forecast: tested, not proven to predict (see below)')}</h3>
+   ${o.twins_slot&&o.twins_slot.length?`<p class="note" style="margin:4px 0">Same type of player, drafted in a similar range (picks ${Math.max(1,Math.round(o.slot/2))}–${Math.max(o.slot*2,12)}; his NFL big-board rank #${o.slot} stands in for his draft slot ${DHQ.tag('assumption')}):</p><div class="scroll"><table class="stt">${head}${o.twins_slot.map(tr).join('')}</table></div>`:''}
+   <p class="note" style="margin:10px 0 4px">Most similar college usage, any draft slot:</p><div class="scroll"><table class="stt">${head}${o.twins.map(tr).join('')}</table></div>
+   <p style="margin:8px 0">${mix}</p>
+   <details class="pf-more"><summary class="note" style="cursor:pointer"><b>How he was used in college</b> · percentiles vs every ${pos} drafted 2015–2023 · which habits carried into the NFL</summary>${prof}
+    <p class="note">${esc(o.team)} ${o.last}. Tested on ${pos}s drafted 2015–2023 (rules written before the results, docs/ROLE_TEST_RULES.md): predicting the exact NFL role from college usage did <b>worse</b> than draft slot alone, and no single college habit was proven to carry over.${(()=>{const b=tr2.slice().sort((x,y)=>Math.min(y.development.gain_pct,y.final.gain_pct)-Math.min(x.development.gain_pct,x.final.gain_pct))[0];if(!b)return'';const both=b.development.gain_pct>0&&b.final.gain_pct>0;
+      return ` Closest: <b>${esc(b.college_label)}</b> → NFL ${esc(b.nfl_label)} (correlation ${b.corr_all>0?'+':''}${b.corr_all} over ${b.n_all} ${pos}s who earned a role): ${both?'better than draft slot alone in both test periods, but too few players to prove it':`${b.development.gain_pct>0?'better':'worse'} than draft slot alone in the first test period (${b.development.gain_pct>0?'+':''}${b.development.gain_pct}%), ${b.final.gain_pct>0?'better':'worse'} in the second (${b.final.gain_pct>0?'+':''}${b.final.gain_pct}%)`}.`;})()} So these twins describe similar players; they are not odds.</p></details>
+   <details class="pf-more"><summary class="note" style="cursor:pointer"><b>What the ${pos} roles mean</b> · built from every NFL ${pos} season 2012–2025 by how he was used</summary><ul class="pf-list">${legend}<li>${rolePill(pos,R.none_role)} <span class="note">never had a qualifying season (8+ games and ${pos==='WR'?'40+ targets':'80+ touches'}) in his first 3 years</span></li></ul></details>`;}
 /* prospect card pieces (Dec 7, 2026): scouting file, draft-slot scenario, weekly range; scoutBlock = all of them, as before */
 function scoutFile(n){const s=SCOUT[n];let h='';
   if(s){h+=`<h3>🔎 Scouting file</h3><div class="scroll"><table class="stt">
