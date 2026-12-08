@@ -75,7 +75,8 @@ window.HQ2nav=function(nav){const g=grpOf(tab);
   sn.querySelectorAll('[data-st]').forEach(b=>b.onclick=()=>{tab=b.dataset.st;render();scrollTo(0,0);});
   const on=sn.querySelector('.chip.on'),sc=sn.querySelector('.sn-chips');if(on&&sc)sc.scrollLeft=Math.max(0,on.offsetLeft-sc.offsetLeft-(sc.clientWidth-on.offsetWidth)/2);};   /* keep the current sub-tab in view, never scrolls the page */
 window.HQ2bnav=function(){const b=document.getElementById('bnav'),m=document.getElementById('bmore');if(!b)return;const g=grpOf(tab);
-  const main=['home','team','outlook','trades','draft'];const inMore=!main.includes(g[0]);const short={home:'Home',team:'Team',outlook:'Outlook',trades:'Trades',draft:'Draft'};
+  const W=window.WEEK;const inSeason=!!(W&&+W.week>=1&&+W.scored<(+W.regEnd||14)+3);   /* Joe, Dec 8, 2026: during the season the lineup / Win-Tank switch is one tap away */
+  const main=inSeason?['home','weekly','team','trades','draft']:['home','team','outlook','trades','draft'];const inMore=!main.includes(g[0]);const short={home:'Home',weekly:'Weekly',team:'Team',outlook:'Outlook',trades:'Trades',draft:'Draft'};
   b.innerHTML=main.map(k=>{const G=GROUPS.find(x=>x[0]===k);return`<button class="${g[0]===k?'on':''}" data-bg="${k}"><span class="i">${G[1]}</span>${short[k]}</button>`;}).join('')+`<button class="${inMore?'on':''}" data-bg="__more"><span class="i">☰</span>More</button>`;
   m.innerHTML=GROUPS.filter(G=>!main.includes(G[0])).map(G=>G[3].map(([k,l])=>`<button class="${tab===k?'on':''}" data-bt="${k}">${G[1]} ${G[2]}${G[3].length>1?' · '+l:''}</button>`).join('')).join('');
   b.querySelectorAll('button').forEach(x=>x.onclick=()=>{if(x.dataset.bg==='__more'){m.classList.toggle('open');return;}m.classList.remove('open');tab=GROUPS.find(G=>G[0]===x.dataset.bg)[3][0][0];render();scrollTo(0,0);});
@@ -411,7 +412,7 @@ function heurCard(){return`<div class="card" id="heurcard"><h3>What's tested and
   ${DHQ.HEURISTICS.map(([a,b])=>`<div class="li"><b>${esc(a)}</b><div class="why">${esc(b)}</div></div>`).join('')}
   <p class="note">Your current settings: age tilt ${M.tilt}, pick boost ×${M.pickBoost}, source weights FantasyPros ${M.wFP??.45} · KTC ${M.wKTC??.35} · FantasyCalc ${M.wFC??.2}, position weights QB ${M.QB} · RB ${M.RB} · WR ${M.WR} · TE ${M.TE}. These change <b>your value</b> only, never market value or team rankings.</p></div>`;}
 window.HQ2ol={outlook:C=>outlook(C),pools:(C,rid,i,ids)=>pools(C,rid,i,ids),YRS};   /* read-only access for the availability preview (outlook_avail.js) */
-window.HQ2after=function(C){const g=grpOf(tab);document.body.dataset.grp=g[0];setTimeout(wayfind,0);setTimeout(faceLists,0);
+window.HQ2after=function(C){const g=grpOf(tab);document.body.dataset.grp=g[0];setTimeout(wayfind,0);setTimeout(faceLists,0);flowFix();
   if(tab==='rookie'&&!document.getElementById('simcard')){try{const s1=document.getElementById('hq2slot'),s2=document.getElementById('hq2slot2');
     /* Draft tab layout: key cards first; the evidence and source tables sit behind one Details toggle (nothing removed) */
     const evsrc=window.PL?`<details id="evsrc" style="margin:10px 0"><summary class="card" style="cursor:pointer;margin:0"><h3 style="display:inline">Evidence and sources</h3> <span class="note">do rookie rankings predict production? · how fresh each source list is (tap to show)</span></summary>${PL.sourcesCard()}</details>`:'';
@@ -453,6 +454,12 @@ function jumpTargets(){const SEL='.card,.hm-card,.rc-top,details > summary.card'
   if(c.matches('details > summary.card')===false&&c.parentElement&&c.parentElement.closest&&c.parentElement.closest('#main .card,#main .hm-card'))return;   /* a card inside a card is not its own section */
   const h=[...c.querySelectorAll('h2,h3,h4')].find(x=>x.closest(SEL)===c);if(!h)return;
   const hc=h.cloneNode(true);hc.querySelectorAll('.pill,.tag,.dtag,.note').forEach(x=>x.remove());const t=(hc.textContent||'').replace(/[▾▸]/g,'').replace(/\s+/g,' ').trim();if(t&&t.length>1)out.push({c,t:t.length>48?t.slice(0,46)+'…':t});});return out;}
+/* small flow fixes (Joe, Dec 8, 2026: "make sure everything flows through") */
+function flowFix(){const m=document.getElementById('main');if(!m)return;
+  if(tab==='values'){const cs=[...m.querySelectorAll(':scope > .card')];const src=cs.find(c=>/Where these numbers come from/.test((c.querySelector('h2,h3')||{}).textContent||''));if(src&&src!==cs[cs.length-1])m.appendChild(src);}   /* list first */
+  if(tab==='watch'){const e=[...m.querySelectorAll('.card')].find(c=>/watchlist is empty/i.test(c.textContent));if(e&&!e.querySelector('[data-go]')){e.insertAdjacentHTML('beforeend','<p style="margin-top:10px"><button class="g" data-go="prospects">Open 2027 Prospects →</button> <button class="g" data-go="values">Browse all players →</button></p>');e.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{tab=b.dataset.go;render();scrollTo(0,0);});}}
+  if(tab==='prospects'){const intro=[...m.querySelectorAll('.card,.hero')].find(c=>/2027 rookie class/.test(c.textContent)&&/Tap a player for his card/.test(c.textContent));
+    if(intro&&!intro.dataset.short){intro.dataset.short='1';const body=intro.innerHTML;intro.innerHTML=`<p style="margin:0">🎓 <b>2027 rookie class</b> · tap a player for his card · ⇄ Compare 2–4 players</p><details class="pf-more"><summary class="note" style="cursor:pointer">How this list works (order, ages, availability)</summary><div style="margin-top:6px">${body}</div></details>`;}}}
 /* faces + team logos in the key lists (Joe, Dec 7, 2026): roster, Draft board, Prospects, Players list, Trade Lab. Long tables elsewhere stay text. */
 const FACE_TABS=new Set(['team','rookie','prospects','values','trade']);
 function faceLists(){if(!FACE_TABS.has(tab)||!window.DHQ||!DHQ.face)return;const m=document.getElementById('main');if(!m)return;
@@ -476,6 +483,11 @@ const st=document.createElement('style');st.textContent=`
 #nav button.hood{margin-left:auto;font-weight:600;color:var(--mute)}
 #subnav{display:flex;gap:6px;padding:10px 22px 0;align-items:center}#subnav.one{display:none}#subnav .sn-chips{display:flex;gap:6px;overflow-x:auto;-webkit-overflow-scrolling:touch;flex:1;min-width:0;scrollbar-width:none}#subnav .sn-chips::-webkit-scrollbar{display:none}#subnav .chip{white-space:nowrap;padding:5px 12px;font-size:12.5px}
 #subnav .sn-j,#subnav .sn-g,#totop,#jumpl{display:none}
+@media(max-width:760px){header.top{padding:10px 12px!important;display:flex!important;flex-wrap:wrap;align-items:center;gap:8px}header.top .brand{gap:8px;flex:1;min-width:0}
+ header.top .mark{width:34px!important;height:34px!important;font-size:13px!important;border-radius:9px!important}header.top h1{font-size:19px!important;margin:0}#hsub,#sync,header label[for=meSel]{display:none!important}
+ header .hdr-r{display:flex!important;flex-direction:row!important;align-items:center;gap:6px;margin:0!important;width:auto}header .hdr-r .row{margin:0!important}
+ #upd{padding:5px 9px!important;border-radius:999px!important;margin:0!important}#upd span{display:none}#upd b{font-size:12px}#meSel{max-width:132px;min-height:34px;font-size:13px;padding:4px 6px}
+ .x-lgs{flex-wrap:nowrap!important;overflow-x:auto;padding:6px 10px!important;gap:6px!important;scrollbar-width:none}.x-lgs::-webkit-scrollbar{display:none}.x-lg{flex:none;padding:6px 10px!important}.x-lg small{display:none!important}.x-lg .x-ic{width:26px!important;height:26px!important;font-size:10px!important}}
 @media(max-width:760px){#subnav,#subnav.one{display:flex;position:sticky;top:0;z-index:40;background:var(--bg,#0b1020);padding:8px 10px!important;border-bottom:1px solid var(--line);box-shadow:0 6px 14px rgba(0,0,0,.25)}
  #subnav .chip{font-size:14px!important;padding:8px 14px!important;min-height:40px}
  #subnav .sn-g{display:inline;font:800 15px Inter,system-ui;color:var(--ink);white-space:nowrap;padding:8px 2px}
