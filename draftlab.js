@@ -124,9 +124,7 @@
       <p class="note">Every ${e(pos)} drafted ${e(PS.meta.classes_rookie || '')} (3-season columns: ${e(PS.meta.classes_3yr || '')} classes), grouped by NFL pick. Numbers in brackets = players behind each figure. <b>No chance is attached to any row</b>: where he's drafted is unknown until April. ${at != null ? `Green row = the range containing his NFL big-board rank (#${at}), shown only as a reference point: the board rank standing in for his draft slot is an untested assumption ${DHQ.tag('assumption')}.` : `${DHQ.missing('NFL big-board rank')} so no row is highlighted.`} Undrafted players aren't in these rows. <b>Why no weighted forecast:</b> weighting these rows would need a tested link from today's signals to NFL draft position. We have no archived NFL boards or mocks from past years to test one, and only ${PS.sources.filter(s => s.kind === 'nfl_mock').length} independent round-1 mocks today, so the rows stay unweighted.</p>`;
   }
   function valueBlock(n, pos, r) {
-    const D = window.HQ2draft; const c = D && D.cs[n]; const st = D && D.R && (D.R.market.stats || []).find(x => x.n === n);
-    const typ = st && st.p50 != null ? `${Math.floor(st.p50 / 12) + 1}.${String(st.p50 % 12 + 1).padStart(2, '0')}` : null;
-    const price = typ && DATA.slots[typ] != null ? DATA.slots[typ] : null;
+    const D = window.HQ2draft; const c = D && D.cs[n]; const { typ, price } = marketPrice(n);   /* one price formula for the card's Overview tile and this block */
     const m = (MODEL.pros[n] || {}); const ys = m.ys; const B = ((PS.bands || {})[pos] || []).find(x => m.pick != null && m.pick >= x.lo && m.pick <= x.hi);
     const pv = (typeof prospectVal === 'function') ? prospectVal(n) : 0;
     return `<h3>Price, production and your valuation (kept apart)</h3><div class="tiles" style="margin:6px 0">
@@ -171,7 +169,13 @@
     try { return `<div class="pl-dossier">${valueBlock(n, pos, r)}<details class="pl-more"><summary class="note" style="cursor:pointer;font-size:13px"><b>Details:</b> every source's rank, NFL mocks, draft-capital scenarios, the full per-pick acquisition table</summary>${sourcesBlock(n)}${mocksBlock(n)}${bandsBlock(n, pos)}${acqBlock(n)}</details></div>`; }
     catch (err) { console.log('dossier', err); return `<p class="note">Dossier unavailable: ${e(err.message)}</p>`; }
   }
-  window.PL = { table, sourcesCard, boardCell, spreadHTML, mockCell, mockSummary, mockLine, mockLatest, dossier, setSort: k => { sortMode = k; } };
+  /* prospect card tabs (Dec 7, 2026): the same blocks, handed out one by one so the card can put each in its own tab */
+  function marketPrice(n) { const D = window.HQ2draft; const c = D && D.cs[n]; const st = D && D.R && (D.R.market.stats || []).find(x => x.n === n);
+    const typ = st && st.p50 != null ? `${Math.floor(st.p50 / 12) + 1}.${String(st.p50 % 12 + 1).padStart(2, '0')}` : null;
+    return { typ, mu: c ? c.mu : null, price: typ && DATA.slots[typ] != null ? DATA.slots[typ] : null }; }
+  function parts(n, pos, r) { const g = f => { try { return f(); } catch (err) { console.log('PL.parts', err); return `<p class="note">Unavailable: ${e(err.message)}</p>`; } };
+    return { value: g(() => valueBlock(n, pos, r)), sources: g(() => sourcesBlock(n)), mocks: g(() => mocksBlock(n)), bands: g(() => bandsBlock(n, pos)), acq: g(() => acqBlock(n)) }; }
+  window.PL = { table, sourcesCard, boardCell, spreadHTML, mockCell, mockSummary, mockLine, mockLatest, dossier, parts, marketPrice, setSort: k => { sortMode = k; } };
   document.addEventListener('click', ev => { const b = ev.target.closest('[data-plsort]'); if (!b) return; sortMode = b.dataset.plsort; const y = scrollY; render(); scrollTo(0, y); });
   const st = document.createElement('style'); st.textContent = `
 .pl-t th,.pl-t td{padding:5px 6px}.pl-t th.pl-grp{font-size:11px;color:var(--ink);text-align:center;border-bottom:1px solid var(--line)}.pl-t .pl-l,.pl-t th.pl-l{border-left:1px solid var(--line)}

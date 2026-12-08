@@ -14,6 +14,10 @@
   };
   D.player = (C, id, measure) => measure === 'personal' ? (C.vals[id] || 0) : (C.mkt[id] != null ? C.mkt[id] : (window.DATA && DATA.players[id] && typeof mvB === 'function' ? mvB(DATA.players[id]) : 0));
   D.pick = (pk, measure) => measure === 'personal' ? (pk.v || 0) : (pk.mkt || 0);
+  /* One simulated draft-day rank for a prospect (both draft simulators). Log-normal with the same average and spread as the consensus:
+     a rank can never fall below zero, so a prospect only a few lists rank (average #53, spread 37) is no longer drawn at #1.
+     Before Dec 7, 2026 this was mu + sd × z, which put such long shots at the 1.01 in about 7% of drafts each. z = a standard normal draw. */
+  D.rankDraw = (mu, sd, z) => { if (!(mu > 0) || !(sd > 0)) return mu; const s2 = Math.log(1 + (sd * sd) / (mu * mu)); return Math.exp(Math.log(mu) - s2 / 2 + Math.sqrt(s2) * z); };
   D.team = (C, rid, measure) => { const t = C.byRid[rid]; if (!t) return null;
     return measure === 'personal' ? { pl: t.pv, pk: t.kv, tv: t.tv, rank: t.vrank } : { pl: t.mpv, pk: t.mkv, tv: t.mtv, rank: t.mrank }; };
   D.rankBy = (C, measure, part) => { const k = part || 'tv'; return [...C.teams].sort((a, b) => D.team(C, b.rid, measure)[k] - D.team(C, a.rid, measure)[k]); };
@@ -93,6 +97,16 @@
   /* one rank for EVERY team (Joe's decision, Dec 6, 2026): position among all 12 totals. An incomplete total only leaves a rookie OUT, and a rookie
      can only add points, so its rank is a floor: "#N or better". o.rank (complete totals only) is kept for the median and the back-test card. */
   D.rankAll = (entries, get) => { entries.forEach(e => { const o = get(e); o.rk = 1 + entries.filter(x => get(x).total > o.total).length; o.floor = !!(o.missing || []).length; }); };
+  /* a projected rookie with no forecast of his own (no NFL big-board rank): base rate = median year-1 PPG of past rookies taken in the same
+     rookie-draft round at the same position (rookie_hist.js, 2021-25 classes, players who played; whole round if fewer than 8). Labelled base rate. */
+  D.rookieBase = (code, pos) => { const H = window.RHIST; if (!H || !code) return null; const rd = parseInt(code, 10); if (!rd) return null;
+    const inRd = H.rows.filter(x => Math.ceil(x[1] / 12) === rd && x[4] && x[4][0] > 0); let use = inRd.filter(x => x[2] === pos), by = pos;
+    if (use.length < 8) { use = inRd; by = 'all positions'; } if (!use.length) return null;
+    const v = use.map(x => x[4][1]).sort((a, b) => a - b), n = v.length, med = n % 2 ? v[(n - 1) / 2] : (v[n / 2 - 1] + v[n / 2]) / 2;
+    return { ppg: Math.round(med * 10) / 10, n, rd, by, classes: H.meta.classes }; };
+  D.baseText = (b) => b.map(r => `${r.n} (${r.code}) at ${r.br.ppg.toFixed(1)} PPG`).join(', ');
+  D.baseTag = (o) => o && o.based && o.based.length ? ' ' + D.tag('base rate', 'No forecast of his own (no NFL big-board rank), so the total counts ' + o.based.map(r => `${r.n} (${r.code}) at ${r.br.ppg.toFixed(1)} PPG, the median year-1 average of ${r.br.n} past round-${r.br.rd} rookie ${r.br.by === 'all positions' ? 'picks' : r.br.by + 's'} who played (${r.br.classes[0]}-${String(r.br.classes[r.br.classes.length - 1]).slice(2)} classes)`).join('; ') + '. What happened historically, not a forecast of him.') : '';
+  D.baseNote = (o) => o && o.based && o.based.length ? `<div class="note miss-note">Counts ${q(D.baseText(o.based))}: typical year 1 for that round and position (base rate, no forecast of his own)</div>` : '';
   D.missText = (miss) => (miss || []).map(m => m.n + (m.code ? ' (' + m.code + ')' : '')).join(', ');
   D.rankText = (o) => o.rk == null ? (o.rank != null ? `#${o.rank}` : '–') : o.floor
     ? `<span title="${q('Counts every player with a forecast; leaves out ' + D.missText(o.missing) + ' (no rookie forecast yet). A rookie can only add points, so the real rank is this or higher. Other incomplete teams can also move up.')}">#${o.rk}<small class="orb"> or better</small></span>`
@@ -105,7 +119,8 @@
   D.FAR_TIP = 'Best guess, not proven. Official values and verdicts use 15% a year off for picks in a year the market does not list. In newer trades (2024 and later) managers discounted these picks less, 0-5%; older trades could not confirm it (docs/PICK_DISCOUNT_TEST.md).';
   D.farAltHTML = (pk, measure) => { const a = D.farAlt(pk, measure); return a ? `<span class="far-alt note">at 0–5%: ${a.lo.toFixed(1)}–${a.hi.toFixed(1)}, best guess, not proven ${D.heurPill(D.FAR_TIP)}</span>` : ''; };
   D.FAR_NOTE = 'Newer trades suggest managers discount these picks less (0–5% a year instead of 15%): the small "at 0–5%" figure shows that price. Best guess, not proven; every total and verdict still uses 15%.';
-  D.coverage = (lists) => { let w = 0, wo = 0; lists.forEach(l => { w += l.with || 0; wo += (l.missing || []).length; }); return { with: w, without: wo, text: `Rookie forecast coverage: ${w} of ${w + wo} projected rookies have a forecast${wo ? `; ${wo} without one are left out of their team's total (marked incomplete), not counted as 0` : ''}.` }; };
+  D.coverage = (lists) => { let w = 0, wo = 0, wb = 0; lists.forEach(l => { w += l.with || 0; wo += (l.missing || []).length; wb += (l.based || []).length; }); const all = w + wo + wb;
+    return { with: w, without: wo, based: wb, text: `Rookie forecast coverage: ${w} of ${all} projected rookies have a forecast${wb ? `; ${wb} without one count at the base rate of their rookie round and position` : ''}${wo ? `; ${wo} without either are left out of their team's total (marked incomplete), not counted as 0` : ''}.` }; };
   /* where a prospect's projected NFL pick comes from (model.js pros[n].psrc). Never inferred from dynasty rank. */
   D.pickInfo = (n) => { const m = (window.MODEL && MODEL.pros && MODEL.pros[n]) || {}; const s = m.psrc;
     if (!s) return { pick: m.pick || null, known: !!m.pick, text: m.pick ? `projected NFL pick ≈ #${m.pick}` : 'no projected NFL pick', legacy: true };

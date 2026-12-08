@@ -68,7 +68,7 @@
       const r = rng(o.seed * 100003 + s), g = gaussF(r);
       const z = new Float64Array(nP); for (let i = 0; i < nP; i++) z[i] = g();          // draft-day market noise, one per prospect
       const tn = new Float64Array(nK * 6); for (let k = 0; k < nK * 6; k++) tn[k] = g();  // taste noise, 6 per pick
-      const d = P.map((p, i) => p.mu + p.sd * z[i]); const order = [...Array(nP).keys()].sort((a, b) => d[a] - d[b]);
+      const d = P.map((p, i) => DHQ.rankDraw(p.mu, p.sd, z[i]));   /* log-normal draw, never below zero (core.js) */ const order = [...Array(nP).keys()].sort((a, b) => d[a] - d[b]);
       const taken = new Uint8Array(nP), tk = {}, got = [], seq = [];
       for (let j = 0; j < nK; j++) {
         const pk = cur[j], t = tk[pk.own] = tk[pk.own] || {}; let pick = -1;

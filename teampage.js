@@ -71,7 +71,7 @@
     if (!window.HQ2ol) return '';
     const ol = HQ2ol.outlook(C), o = ol[t.rid];
     return `<section class="hm-card"><h2>Outlook 2027–2029</h2><p class="note">Projected starting lineup, points per week (Team Outlook's own numbers). Compare teams within a season, not one season with the next.</p>
-      <div class="tp-ol">${HQ2ol.YRS.map((y, i) => `<div class="tp-oy"><div class="hm-l">${y}</div><div class="tp-on">${DHQ.rankText(o[i])}${DHQ.incomplete(o[i].missing)}</div><div class="hm-s"><b>${o[i].total.toFixed(1)}</b> pts/wk · league median ${ol.med[i].toFixed(1)}</div>${DHQ.missNote(o[i])}</div>`).join('')}</div>
+      <div class="tp-ol">${HQ2ol.YRS.map((y, i) => `<div class="tp-oy"><div class="hm-l">${y}</div><div class="tp-on">${DHQ.rankText(o[i])}${DHQ.incomplete(o[i].missing)}${DHQ.baseTag(o[i])}</div><div class="hm-s"><b>${o[i].total.toFixed(1)}</b> pts/wk · league median ${ol.med[i].toFixed(1)}</div>${DHQ.missNote(o[i])}${DHQ.baseNote(o[i])}</div>`).join('')}</div>
       <p class="note">Ranks place every team among all 12 totals. A total that leaves out a rookie with no forecast is marked incomplete; a rookie can only add points, so it reads "#N or better".</p></section>`;
   }
 

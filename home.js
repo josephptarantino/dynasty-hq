@@ -154,7 +154,7 @@
     const ol = window.HQ2ol ? HQ2ol.outlook(C) : null;
     /* Outlook rank counted the way the Outlook trust card does: complete teams ranked, plus any incomplete team whose total is already higher */
     const olRank = i => ol[me.rid][i].rk;   /* rank among all 12 totals (core.js DHQ.rankAll); incomplete = "#N or better" */
-    const yr = i => { const k = olRank(i), mo = ol[me.rid][i]; return `<div class="hm-k fut"><div class="hm-l">${HQ2ol.YRS[i]} outlook</div><div class="hm-n">${k ? '#' + k : '–'}${mo.floor ? '<small> or better</small>' : ''}</div><div class="hm-s">${f1(mo.total)} pts/wk projected${DHQ.incomplete(mo.missing)}</div>${DHQ.missNote(mo)}</div>`; };
+    const yr = i => { const k = olRank(i), mo = ol[me.rid][i]; return `<div class="hm-k fut"><div class="hm-l">${HQ2ol.YRS[i]} outlook</div><div class="hm-n">${k ? '#' + k : '–'}${mo.floor ? '<small> or better</small>' : ''}</div><div class="hm-s">${f1(mo.total)} pts/wk projected${DHQ.incomplete(mo.missing)}${DHQ.baseTag(mo)}</div>${DHQ.missNote(mo)}${DHQ.baseNote(mo)}</div>`; };
     return `<section class="hm-snap" aria-label="My team">
       <div class="hm-who"><span class="hm-you">${esc(me.name)}</span><span class="note">${ord(me.rank)} of ${n} · power #${DHQ.team(C, me.rid, 'market').rank} on market value</span></div>
       <div class="hm-ks">
