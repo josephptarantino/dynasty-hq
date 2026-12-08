@@ -36,11 +36,54 @@
         const d = [0, 1, 2].map(i => gain(C, S.meRid, mine, i) - myBase[i]); const s = score(d); if (s <= MINGAIN) return;
         if (ps.some(x => x.soft) && s < BIG) return;   /* OnlyTesta 1st: only for a big win */
         const theirs = part.players.filter(id => id !== T.id).concat(outIds); const pd = gain(C, T.rid, theirs, 0) - pBase;
-        found.push({ kind: 'buy', T, ps, pv, d, pd, s, part, mv: T.v - pv }); };
+        found.push({ kind: 'buy', T, ps, pv, d, pd, s, part, mv: T.v - pv, alts: found, pool: assets, myBase }); };
       for (let i = 0; i < assets.length; i++) { tryPkg([assets[i]]); for (let j = i + 1; j < assets.length; j++) { tryPkg([assets[i], assets[j]]);
         if (focus) for (let k = j + 1; k < assets.length; k++) tryPkg([assets[i], assets[j], assets[k]]); } }
       found.sort((a, b) => b.s - a.s || b.mv - a.mv); (focus ? found.slice(0, n) : found.slice(0, 1)).forEach(x => out.push(x)); });
     out.sort((a, b) => b.s - a.s); return focus ? out : out.slice(0, n); };
+  /* ---------- negotiation tree (Joe, Dec 8, 2026: "I'm bad at negotiating") ----------
+     buy:  OPEN = the cheapest fair package that still raises your 2028-29 lineup (leaves room to come up)
+           IF NO = the recommended offer (best for you, still fair)
+           LAST = recommended + the smallest sweetener you can afford (total at most 115% of his value, still a gain for you)
+           WALK AWAY above that. Locked players / the 1.01 are never on the table; the OnlyTesta 1st only for a big win.
+     sell: ASK = the best return plus a small extra piece (up to 110% of his value) · TAKE = the recommended return
+           · FLOOR = less than 90% of his value, or anything that lowers your 2028-29 lineup: keep him.
+     The ladder steps, the 115% / 110% / 90% lines and the pitch are negotiating rules of thumb (labelled), not tested. */
+  const WALK = 1.15;
+  CO.ladder = (C, o) => { const meT = C.byRid[S.meRid], L = CO.locks(C);
+    const dOf = ps => { const outIds = ps.filter(x => x.pl).map(x => x.k); const mine = meT.players.filter(id => !outIds.includes(id)).concat([o.T.id]); return [0, 1, 2].map(i => gain(C, S.meRid, mine, i) - o.myBase[i]); };
+    const open = o.alts.filter(x => x.pv < o.pv - 0.05).sort((a, b) => a.pv - b.pv)[0] || null;
+    const used = new Set(o.ps.map(x => x.k)); let last = null;
+    o.pool.filter(x => !used.has(x.k) && !x.soft && x.v >= 0.02 * o.T.v).sort((a, b) => a.v - b.v).some(x => { const ps = [...o.ps, x], pv = pkgV(ps.map(y => y.v)); if (pv > o.T.v * WALK) return false;
+      const d = dOf(ps); if (score(d) <= MINGAIN) return false; last = { ps, pv, d, add: x }; return true; });
+    const theirNeed = POS.map(p => { const v = posStr(C, o.part.rid, 0)[p], m = C.teams.map(t => posStr(C, t.rid, 0)[p]).sort((a, b) => a - b); return { p, gap: v - m[Math.floor(m.length / 2)] }; }).sort((a, b) => a.gap - b.gap);
+    const fills = o.ps.filter(x => x.pl && theirNeed.slice(0, 2).some(n => n.p === pp(x.k) && n.gap < 0)).map(x => x.lab);
+    const nextAsk = o.pool.filter(x => !used.has(x.k) && x.pl).sort((a, b) => b.v - a.v)[0];
+    return { open, last, walk: o.T.v * WALK, fills, need: theirNeed[0], nextAsk, locks: [...L.players].map(nm), soft: L.soft.size }; };
+  CO.sellLadder = (C, o) => { const v = mval(o.id); const extra = C.picks.filter(p => p.own === o.part.rid && !o.g.some(x => x.pk && x.pk.key === p.key)).map(p => ({ k: 'pk:' + p.key, pk: p, v: npv(p), lab: p.label }))
+      .filter(x => x.v >= 0.02 * v && o.pv + x.v <= v * 1.10).sort((a, b) => a.v - b.v)[0] || null;
+    return { ask: extra, floor: v * 0.90 }; };
+  const lst = ps => ps.map(x => e(x.lab)).join(' + ');
+  CO.negotiate = (C, o) => { if (o.kind === 'buy') { const N = CO.ladder(C, o), who = e(o.part.name), him = e(nm(o.T.id));
+      const pitch = o.part.mode === 'Contender' ? `you're contending, and ${N.fills.length ? e(N.fills.join(' and ')) + ' help' + (N.fills.length > 1 ? '' : 's') + ` your ${N.need.p} spot right now` : 'these players score for you now'}` : o.part.mode === 'Rebuilder' ? `you get more pieces for your rebuild` : `you get ${N.fills.length ? e(N.fills.join(' and ')) + ' for your ' + N.need.p + ' spot' : 'more depth for one player'}`;
+      const msg = `Hey ${o.part.name}, I'm building for 2028. Would you do ${(N.open || o).ps.map(x => x.lab).join(' + ')} for ${nm(o.T.id)}? ${o.part.mode === 'Contender' ? 'Gives you more points this season.' : 'More pieces for you, one for me.'}`;
+      return `<details class="co-neg"><summary><b>🗣️ How to negotiate it</b> <span class="note">open low, meet fair, know your limit</span></summary><ol class="co-steps">
+        <li><b>Open:</b> ${N.open ? `${lst(N.open.ps)} for ${him} <span class="note">(${f1(N.open.pv)}, ${Math.round((N.open.pv / o.T.v - 1) * 100)}% vs his ${f1(o.T.v)}; still +${score(N.open.d).toFixed(1)} pts/wk for you in 2028–29)</span>` : `${lst(o.ps)} <span class="note">(no cheaper fair package still helps you: open with the real offer)</span>`}</li>
+        <li><b>If they say no:</b> ${N.open ? `move to ${lst(o.ps)} <span class="note">(${f1(o.pv)}, fair)</span>` : 'ask what they would want added, then go to the last offer'}.</li>
+        <li><b>Last offer:</b> ${N.last ? `${lst(o.ps)} + <b>${e(N.last.add.lab)}</b> <span class="note">(${f1(N.last.pv)}, ${Math.round((N.last.pv / o.T.v - 1) * 100)}%; your 2028–29 gain is still +${score(N.last.d).toFixed(1)})</span>` : `${lst(o.ps)}: there is no small extra you can add and still come out ahead`}.</li>
+        <li><b>Walk away</b> if it needs more than ${f1(N.walk)} total, or any of ${e(N.locks.join(', '))} or the 1.01${N.soft ? ' (the OnlyTesta 1st only if the deal is a big win for you)' : ''}.</li>
+        <li><b>If they ask for ${N.nextAsk ? e(N.nextAsk.lab) : 'a different player'} instead:</b> ${N.nextAsk ? `that is ${f1(N.nextAsk.v)} of value; only swap if it keeps the total under ${f1(N.walk)}. Open it in Trade Lab to check before saying yes.` : 'check the swap in Trade Lab first.'}</li></ol>
+        <p class="note" style="margin:4px 0"><b>The pitch:</b> ${pitch}; the market values both sides about the same (${f1(o.pv)} vs ${f1(o.T.v)}).</p>
+        <div class="co-msg"><span>${e(msg)}</span><button class="g co-copy" type="button" data-msg="${e(msg)}">Copy message</button></div>
+        <p class="note" style="margin:4px 0 0">${DHQ.heurPill('Negotiation steps (open low / fair / last offer at most 115%) and the pitch are rules of thumb, not tested')} Trades are closed until your league's playoffs end; have this ready for when they reopen.</p></details>`; }
+    const N = CO.sellLadder(C, o), v = mval(o.id), me = e(nm(o.id));
+    const msg = `Hey ${o.part.name}, ${nm(o.id)} would help you win now. Would you do ${o.g.map(x => x.lab).join(' + ')}${N.ask ? ' + ' + N.ask.lab : ''} for him?`;
+    return `<details class="co-neg"><summary><b>🗣️ How to negotiate it</b> <span class="note">ask high, settle fair, keep a floor</span></summary><ol class="co-steps">
+      <li><b>Ask:</b> ${lst(o.g)}${N.ask ? ` + <b>${e(N.ask.lab)}</b>` : ''} for ${me} <span class="note">(${f1(o.pv + (N.ask ? N.ask.v : 0))} vs his ${f1(v)})</span></li>
+      <li><b>Take:</b> ${lst(o.g)} <span class="note">(${f1(o.pv)}, fair)</span></li>
+      <li><b>Floor:</b> less than ${f1(N.floor)} back, or anything that lowers your 2028–29 lineup: keep ${me}.</li></ol>
+      <div class="co-msg"><span>${e(msg)}</span><button class="g co-copy" type="button" data-msg="${e(msg)}">Copy message</button></div>
+      <p class="note" style="margin:4px 0 0">${DHQ.heurPill('Negotiation steps (ask up to 110%, floor 90%) are rules of thumb, not tested')}</p></details>`; };
   /* what can I get for him: their players (any age) + picks, within the fairness band, best for my 2028-29 lineup */
   CO.sell = (C, id, n = 3) => { const meT = C.byRid[S.meRid], L = CO.locks(C); if (L.players.has(id)) return { locked: true };
     const myBase = [0, 1, 2].map(i => gain(C, S.meRid, meT.players, i)); const v = mval(id); const out = [];
@@ -84,6 +127,7 @@
       <div class="co-sides"><div><div class="co-l">You get</div>${get.map(asset).join('')}</div><div class="co-arrow">⇄</div><div><div class="co-l">You give</div>${give.map(asset).join('')}</div></div>
       <p class="co-why">${why(o)}</p>
       <div class="co-num"><span><b>${sg(o.d[1])}</b> 2028</span><span><b>${sg(o.d[2])}</b> 2029</span><span class="note">your lineup pts/wk</span><span><b>${sg(gv - yv)}</b> <span class="note">market value (${Math.round((gv / yv - 1) * 100)}%)</span></span><span class="note">them 2027 ${sg(o.pd)}</span></div>
+      ${CO.negotiate(C, o)}
       <div class="co-eng">${window.PSCN ? PSCN.slot(C, S.meRid, o.part.rid, keys, { qs: { d: o.d, pd: o.pd } }) : ''}<button class="g co-more" type="button">Engine details ▾</button></div></div>`; };
   CO.view = C => { const ol = outlook(C), me = S.meRid, Y = YRS;
     const need = POS.map(p => { const v = posStr(C, me, 1)[p], m = C.teams.map(t => posStr(C, t.rid, 1)[p]).sort((a, b) => a - b); return { p, gap: v - m[Math.floor(m.length / 2)] }; }).sort((a, b) => a.gap - b.gap)[0];
@@ -98,15 +142,19 @@
       <p class="note" style="margin:0">Moves below raise your 2028–29 starting lineup at a fair price (within ${FAIR * 100}% on market value). Locked: ${[...L.players].map(nm).join(', ')}, the 1.01${L.soft.size ? '; the OnlyTesta 1st only for a big win' : ''}. ${DHQ.heurPill('Ranking = average 2028-29 lineup change (quick screen, full availability). Do it = +2.0 pts/wk or more; Worth asking = +1.0; the fairness band and these bars are rules of thumb. The verdict under each offer comes from the same hold-vs-trade engine as Trade Lab.')}</p></div>
      <div class="card"><h3>🔎 Player finder</h3><div class="row" style="gap:8px"><input type="text" list="co-list" id="co-q" placeholder="Type any rostered player…" value="${F ? e(nm(F)) : ''}" style="flex:1;min-width:200px"><datalist id="co-list">${opts.map(id => `<option value="${e(nm(id))}">${C.owner[id] == me ? 'yours' : e(C.byRid[C.owner[id]].name)} · ${pp(id)} · ${f1(mval(id))}</option>`).join('')}</datalist>${F ? '<button class="g" id="co-clear">Clear</button>' : ''}</div>
       <p class="note" style="margin:6px 0 0">${F ? (C.owner[F] == me ? `Best returns for <b>${e(nm(F))}</b> (yours):` : `Best fair ways to get <b>${e(nm(F))}</b> from ${e(C.byRid[C.owner[F]].name)}:`) : 'Another team\'s player → the best fair packages to get him. One of yours → the best returns for him.'}</p>${finder}</div>
-     <div class="card"><h3>✅ Moves I'd make</h3>${P.buys.length > 1 ? '<p class="note" style="margin-top:0">Best first. Some reuse the same players: they are alternatives, pick one.</p>' : ''}${P.buys.length ? P.buys.map(o => CO.card(C, o)).join('') : '<p class="note">No fair trade raises your 2028–29 lineup right now.</p>'}</div>
+     <div class="card"><h3>✅ Moves I'd make</h3><p class="note" style="margin-top:0">🔒 Trades are closed until your league's fantasy playoffs end (the deadline passed in week 12). Line these up now and send them the day trading reopens.</p>${P.buys.length > 1 ? '<p class="note" style="margin-top:0">Best first. Some reuse the same players: they are alternatives, pick one.</p>' : ''}${P.buys.length ? P.buys.map(o => CO.card(C, o)).join('') : '<p class="note">No fair trade raises your 2028–29 lineup right now.</p>'}</div>
      ${P.sells.length ? `<div class="card"><h3>💰 Sell before they fade</h3><p class="note" style="margin-top:0">The model's sell-by year for these is 2028 or sooner ${DHQ.heurPill('Sell year: rule of thumb on top of tested projections')}: turn them into younger pieces or picks.</p>${P.sells.map(o => CO.card(C, o)).join('')}</div>` : ''}`; };
-  CO.bind = () => { document.querySelectorAll('.co-more').forEach(b => b.onclick = () => { const w = b.closest('.co-eng'); w.classList.toggle('open'); b.textContent = w.classList.contains('open') ? 'Hide engine details ▴' : 'Engine details ▾'; });
+  CO.bind = () => { document.querySelectorAll('.co-copy').forEach(b => b.onclick = () => { const t = b.dataset.msg; const done = () => { b.textContent = 'Copied ✓'; setTimeout(() => b.textContent = 'Copy message', 1500); };
+     try { navigator.clipboard.writeText(t).then(done, () => { const r = document.createRange(); r.selectNodeContents(b.previousElementSibling); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); b.textContent = 'Selected: copy it'; }); } catch (err) { b.textContent = 'Select the text to copy'; } });
+    document.querySelectorAll('.co-more').forEach(b => b.onclick = () => { const w = b.closest('.co-eng'); w.classList.toggle('open'); b.textContent = w.classList.contains('open') ? 'Hide engine details ▴' : 'Engine details ▾'; });
     const q = document.getElementById('co-q'); if (q) q.onchange = () => { const v = q.value.trim(); const id = Object.keys(compute().owner).find(x => nm(x) === v); if (id) { H.coachFocus = id; render(); } };
     const c = document.getElementById('co-clear'); if (c) c.onclick = () => { H.coachFocus = null; render(); }; };
   try { const st = document.createElement('style'); st.textContent = `.co-card{border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0;background:var(--panel2)}.co-h{display:flex;align-items:center;gap:8px;margin-bottom:8px}
 .co-call{font:800 12px Inter,system-ui;border-radius:999px;padding:3px 10px;text-transform:uppercase;letter-spacing:.04em}.co-do{background:var(--acc);color:#0d1117}.co-ask{background:var(--acc2,#5aa9ff);color:#0d1117}.co-small{border:1px solid var(--line);color:var(--mute)}
 .co-sides{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:start}.co-arrow{align-self:center;font-size:20px;color:var(--mute)}.co-l{font:700 11px Inter,system-ui;text-transform:uppercase;letter-spacing:.05em;color:var(--mute);margin-bottom:4px}
 .co-a{display:flex;align-items:center;gap:2px;padding:4px 0}.co-pk{display:inline-flex;align-items:center;justify-content:center;min-width:34px;height:34px;padding:0 6px;margin-right:8px;border-radius:9px;background:var(--panel);border:1px solid var(--acc2,#5aa9ff);font:800 11px Inter,system-ui;color:var(--acc2,#5aa9ff)}
+.co-neg{margin:10px 0 0;border-top:1px dashed var(--line);padding-top:8px}.co-neg summary{cursor:pointer}.co-steps{margin:8px 0 4px 18px;padding:0}.co-steps li{margin:5px 0;font-size:13.5px}
+.co-msg{display:flex;gap:8px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:6px 0;font-size:13.5px}.co-msg span{flex:1}
 .co-why{margin:8px 0 0;font-size:13.5px}.co-eng .pscn>div:nth-child(n+3){display:none}.co-eng.open .pscn>div{display:block!important}.co-eng .row{display:inline-flex;margin-right:8px}.co-more{margin-top:6px}
 .co-num{display:flex;flex-wrap:wrap;gap:6px 14px;margin:8px 0 2px;font-size:13px}.co-num b{font-size:15px}
 @media(max-width:760px){.co-sides{grid-template-columns:1fr}.co-arrow{display:none}}`; document.head.appendChild(st); } catch (err) { }

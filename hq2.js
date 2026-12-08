@@ -427,7 +427,7 @@ window.HQ2after=function(C){const g=grpOf(tab);document.body.dataset.grp=g[0];se
   if(tab==='league'&&C&&!document.getElementById('actcard')){try{document.getElementById('main').insertAdjacentHTML('afterbegin',vActivity(C));}catch(e){console.log('hq2 activity',e);}}
   if(tab==='league'&&window.RADAR&&RADAR.bind)RADAR.bind();
   if(tab==='trade'&&window.TSCN&&!document.getElementById('tscard')){try{const h=TSCN.card(C,trade.a,trade.b,trade.sel);if(h){const m=document.getElementById('main'),f=m.firstElementChild;(f||m).insertAdjacentHTML(f?'afterend':'afterbegin',h);}}catch(e){console.log('tscn',e);}}
-  if(tab==='coach'&&window.COACH){try{COACH.bind();}catch(e){console.log('coach',e);}}
+  if(tab==='coach'&&window.COACH){try{COACH.bind();const n=document.querySelector('#main .co-neg');if(n)n.open=true;}catch(e){console.log('coach',e);}}
   if(window.TSCN){if((tab==='plan'||tab==='coach')&&window.PSCN){try{PSCN.bind(C);}catch(e){console.log('pscn',e);}}else TSCN.dropGroup('plan');}
   if(tab==='outlook'&&window.OAV&&!document.getElementById('oavcard')){try{const m=document.getElementById('main'),f=m.firstElementChild;(f||m).insertAdjacentHTML(f?'afterend':'afterbegin',OAV.card(C));}catch(e){console.log('oav',e);}}
   if(tab==='outlook'&&window.FPS&&!document.getElementById('fpocard')){try{const o=document.getElementById('oavcard');if(o)o.insertAdjacentHTML('afterend',FPS.outlookCard(C));}catch(e){console.log('fps outlook',e);}}
