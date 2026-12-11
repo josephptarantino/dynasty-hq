@@ -109,7 +109,7 @@
   D.tag = (kind, tip) => `<span class="pill lbl lbl-${kind.replace(' ', '')}" title="${q(tip || D.LABELS[kind] || '')}">${q(kind)}</span>`;
   D.missing = (what, why) => `<span class="pill lbl lbl-missing" title="${q(why || 'Not available in our data')}">missing: ${q(what)}</span>`;
   /* projected lineups: a rookie with no forecast is LEFT OUT of the total (never counted as 0 points); the total and rank are then incomplete */
-  D.incomplete = (miss) => !miss || !miss.length ? '' : `<span class="pill lbl lbl-missing" title="${q('Total leaves out ' + miss.map(m => m.n + (m.code ? ' (' + m.code + ')' : '')).join(', ') + ': no rookie forecast (no NFL big-board rank). The rank compares an incomplete total.')}">incomplete</span>`;
+  D.incomplete = (miss) => !miss || !miss.length ? '' : `<span class="pill lbl lbl-missing" title="${q('Total leaves out ' + miss.map(m => m.n + (m.code ? ' (' + m.code + ')' : '')).join(', ') + ': ' + (miss.some(m => m.nf) ? 'no forecast (the model covers only players FantasyPros values)' : 'no rookie forecast (no NFL big-board rank)') + '. The rank compares an incomplete total.')}">incomplete</span>`;
   /* rank ONLY complete totals: an incomplete total (a rookie left out for lack of a forecast) is not comparable, so it gets no rank */
   D.rankComplete = (entries, get, set) => { const done = entries.filter(e => !(get(e).missing || []).length).sort((a, b) => get(b).total - get(a).total);
     done.forEach((e, k) => set(e, k + 1)); entries.filter(e => (get(e).missing || []).length).forEach(e => set(e, null)); return done.length; };
@@ -126,11 +126,11 @@
   D.baseText = (b) => b.map(r => `${r.n} (${r.code}) at ${r.br.ppg.toFixed(1)} PPG`).join(', ');
   D.baseTag = (o) => o && o.based && o.based.length ? ' ' + D.tag('base rate', 'No forecast of his own (no NFL big-board rank), so the total counts ' + o.based.map(r => `${r.n} (${r.code}) at ${r.br.ppg.toFixed(1)} PPG, the median year-1 average of ${r.br.n} past round-${r.br.rd} rookie ${r.br.by === 'all positions' ? 'picks' : r.br.by + 's'} who played (${r.br.classes[0]}-${String(r.br.classes[r.br.classes.length - 1]).slice(2)} classes)`).join('; ') + '. What happened historically, not a forecast of him.') : '';
   D.baseNote = (o) => o && o.based && o.based.length ? `<div class="note miss-note">Counts ${q(D.baseText(o.based))}: typical year 1 for that round and position (base rate, no forecast of his own)</div>` : '';
-  D.missText = (miss) => (miss || []).map(m => m.n + (m.code ? ' (' + m.code + ')' : '')).join(', ');
+  D.missText = (miss) => (miss || []).map(m => m.n + (m.code ? ' (' + m.code + ')' : '') + (m.nf ? ' (no forecast)' : '')).join(', ');
   D.rankText = (o) => o.rk == null ? (o.rank != null ? `#${o.rank}` : '–') : o.floor
-    ? `<span title="${q('Counts every player with a forecast; leaves out ' + D.missText(o.missing) + ' (no rookie forecast yet). A rookie can only add points, so the real rank is this or higher. Other incomplete teams can also move up.')}">#${o.rk}<small class="orb"> or better</small></span>`
+    ? `<span title="${q('Counts every player with a forecast; leaves out ' + D.missText(o.missing) + ' (no forecast yet). A player left out can only add points, so the real rank is this or higher. Other incomplete teams can also move up.')}">#${o.rk}<small class="orb"> or better</small></span>`
     : `#${o.rk}`;
-  D.missNote = (o) => o && o.floor ? `<div class="note miss-note">Leaves out ${q(D.missText(o.missing))}: no rookie forecast yet</div>` : '';
+  D.missNote = (o) => o && o.floor ? `<div class="note miss-note">Leaves out ${q(D.missText(o.missing))}: no forecast yet</div>` : '';
   /* 2029 picks (a year the market does not list): official price = latest listed year x 0.85 (kept by the Dec 6, 2026 test's rules). Newer trades (2024+)
      fit 0-5% better (docs/PICK_DISCOUNT_TEST.md, descriptive, not confirmed): shown next to the pick as a labelled best guess, never in totals or verdicts. */
   D.isFarPick = (pk) => !!(pk && window.DATA && DATA.picks && !Object.keys(DATA.picks).some(k => k.startsWith(pk.y + ' ')));

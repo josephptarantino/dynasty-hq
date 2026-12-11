@@ -106,17 +106,21 @@
     return { activeMax, taxiMax, irMax, active, taxi: taxi.length, ir: ir.length, activeFree: Math.max(0, activeMax - active), taxiFree: Math.max(0, taxiMax - taxi.length), used: players.length,
              total: activeMax + taxiMax + irMax, free: Math.max(0, activeMax - active) + Math.max(0, taxiMax - taxi.length), irIds: ir }; };
   const proj = (id, i) => ((MODEL.players[id] || {}).tr || [])[i] ? MODEL.players[id].tr[i][0] : 0;
+  const hasF = id => !!((MODEL.players[id] || {}).tr);   /* no forecast: left out of the planner's lineups (never 0); PL.unmodeled lists them */
+  PL.unmodeled = C => (C.byRid[S.meRid].players || []).filter(id => ['QB', 'RB', 'WR', 'TE'].includes((DATA.players[id] || [])[1]) && !hasF(id));
   function cutList(C, n) {   // the n current players you'd cut: lowest projected 2027-29 PPG, never IR (injured players can't be cut into space they don't use)
     const cap = capacity(C); const ids = (C.byRid[S.meRid].players || []).filter(id => !cap.irIds.includes(id) && ['QB', 'RB', 'WR', 'TE'].includes((DATA.players[id] || [])[1]));   // K/DEF starters aren't cut
     return ids.map(id => ({ id, p: Math.max(proj(id, 0), proj(id, 1), proj(id, 2)), mv: C.mkt[id] || 0 })).sort((a, b) => a.p - b.p || a.mv - b.mv).slice(0, n); }
   function poolFor(C, names, playerId, cutIds, i) {   // the season-i pool lineupFor uses (same veterans, same constant-production rookies)
-    const ids = (C.byRid[S.meRid].players || []).filter(id => ['QB', 'RB', 'WR', 'TE'].includes((DATA.players[id] || [])[1]) && !(cutIds || []).includes(id));
+    const ids = (C.byRid[S.meRid].players || []).filter(id => ['QB', 'RB', 'WR', 'TE'].includes((DATA.players[id] || [])[1]) && hasF(id) && !(cutIds || []).includes(id));
     const pool = ids.map(id => ({ k: id, id, pos: DATA.players[id][1], pts: proj(id, i) }));
     if (playerId && DATA.players[playerId]) pool.push({ k: playerId, id: playerId, pos: DATA.players[playerId][1], pts: proj(playerId, i) });
     names.forEach(n => pool.push({ k: 'r' + n, pos: (ROOKIES.find(r => r[0] === n) || [])[1], pts: MODEL.pros[n].avg[3] || 0, rk: 1 })); return pool; }
+  PL.lineupFor = (C, names, playerId, cutIds) => lineupFor(C, names, playerId, cutIds);   /* read-only, for the checks */
   function lineupFor(C, names, playerId, cutIds) {
-    const me = S.meRid; const ids = (C.byRid[me].players || []).filter(id => ['QB', 'RB', 'WR', 'TE'].includes((DATA.players[id] || [])[1]) && !(cutIds || []).includes(id));
+    const me = S.meRid; const ids = (C.byRid[me].players || []).filter(id => ['QB', 'RB', 'WR', 'TE'].includes((DATA.players[id] || [])[1]) && hasF(id) && !(cutIds || []).includes(id));
     if (names.some(n => !((MODEL.pros[n] || {}).avg))) return null;   /* a rookie with no forecast: the whole lineup is UNKNOWN (never computed with him as 0) */
+    if (playerId && DATA.players[playerId] && !hasF(playerId)) return null;   /* a target player with no forecast: UNKNOWN as well (never 0) */
     return YRS.map((y, i) => { const pool = ids.map(id => ({ k: id, pos: DATA.players[id][1], pts: proj(id, i) }));
       if (playerId && DATA.players[playerId]) pool.push({ k: playerId, pos: DATA.players[playerId][1], pts: proj(playerId, i) });
       /* CONSTANT-PRODUCTION SCENARIO: a rookie's year-1 base rate is repeated for 2028 and 2029; development is NOT modeled */
@@ -286,7 +290,7 @@
   PL.card = function () { if (!window.HQ2draft) return ''; const ps = presets();
     return `<div class="card scroll" id="pncard"><h3>🧭 Whole-draft planner: compare strategies across all your picks ${DHQ.tag('assumption', 'Simulator scenarios, not validated odds')}</h3>
       <p class="note" style="margin-top:-4px">Your ${myPicks().length} picks: ${myPicks().map(p => p.code).join(', ')}${(() => { const cur = window.HQ2draft.cur, mp = myPicks(); const bb = mp.filter((p, i) => i && cur.indexOf(cur.find(x => x.key === p.key)) === cur.indexOf(cur.find(x => x.key === mp[i - 1].key)) + 1).map((p, i) => p.code);
-        return bb.length ? ` (back-to-back with the pick before: ${bb.join(', ')}; nobody picks in between, so "waiting" across them changes nothing)` : ''; })()}. Both strategies face the same simulated drafts; the answer is checked against 7 sets of assumptions about how opponents draft and which rankings they follow.</p>
+        return bb.length ? ` (back-to-back with the pick before: ${bb.join(', ')}; nobody picks in between, so "waiting" across them changes nothing)` : ''; })()}.${(() => { const um = PL.unmodeled(compute()); return um.length ? ` <b>Incomplete:</b> your lineup totals leave out ${e(um.map(id => (DATA.players[id] || [id])[0]).join(', '))} (no forecast).` : ''; })()} Both strategies face the same simulated drafts; the answer is checked against 7 sets of assumptions about how opponents draft and which rankings they follow.</p>
       <div class="row">${ps.map(p => `<button class="chip ${st.preset === p.id ? 'on' : ''}" data-pnpre="${p.id}" title="${e(p.why)}">${p.id} · ${e(p.label)}</button>`).join('')}</div>
       <div class="two">${editor('A')}${editor('B')}</div>
       <div class="row" style="margin-top:6px"><button class="b" id="pnrun">Compare A vs B</button><span class="note" id="pnmsg">${st.res ? '' : 'Pick a preset or set up A and B, then compare.'}</span></div>

@@ -519,10 +519,11 @@ function project(C){
   const target=new Date(`${C.years[0]}-09-07`),yrs=Math.max(0,(target-Date.now())/31557600000);
   const out={};
   for(const t of C.teams){
-    const pool=t.players.map(id=>{const i=C.info[id];if(!i||!POS.includes(i.p.p))return null;
+    const missing=[];const pool=t.players.map(id=>{const i=C.info[id];if(!i||!POS.includes(i.p.p))return null;
+      if(!(MODEL.players[id]&&MODEL.players[id].p27)){missing.push({n:i.p.n,id,nf:1});return null;}   /* no forecast: left out and listed (incomplete), never 0 */
       const v=i.p.mv*retention(i.p.p,i.age,yrs)*(M[i.p.p]??1)*(1+(S.adj[id]||0)/100);
       return{id,name:i.p.n,pos:i.p.p,age:i.age?i.age+yrs:null,v,pts:ppg27(id),src:'roster'};}).filter(Boolean);
-    const missing=[];let withF=0;
+    let withF=0;
     C.picks.filter(p=>p.own===t.rid&&p.y===C.years[0]&&p.rookie).forEach(p=>{const pts=rookPts(p.rookie[0]);if(pts==null){missing.push({n:p.rookie[0],code:p.code});return;}withF++;pool.push({id:'r'+p.code,name:p.rookie[0],pos:p.rookie[1],age:null,v:rookieVal(p.rookie)*(M[p.rookie[1]]??1),pts,rk:1,src:`${p.code} pick${p.chosen?' (your pick)':' (proj.)'}`});});
     pool.sort((a,b)=>b.pts-a.pts||b.v-a.v);
     const manual=t.rid==S.meRid&&S.lineup&&S.lineup.length===DHQ.slots().length?S.lineup:null;
@@ -1303,6 +1304,6 @@ after.model=()=>{document.querySelectorAll('input[type=range]').forEach(i=>i.oni
   document.getElementById('mreset').onclick=()=>{M={...DEF_M};save();render()};const c=document.getElementById('clradj');if(c)c.onclick=()=>{S.adj={};save();render()};};
 render();
 </script>
-<script src="valpath.js"></script><script src="pstat.js"></script><script src="wlog.js"></script><script src="hq2.js"></script><script src="draftlab.js"></script><script src="draftpick.js"></script><script src="prank.js"></script><script src="coach.js"></script><script src="planner.js"></script><script src="radar_eval.js"></script><script src="p5facts.js"></script><script src="avail.js"></script><script src="scenario.js"></script><script src="outlook_avail.js"></script><script src="league_rules.js"></script><script src="rookie_hist.js"></script><script src="futpicks.js"></script><script src="trade_scn.js"></script><script src="plan_scn.js"></script><script src="radar.js"></script><script src="weekly.js"></script><script src="winchance.js"></script><script src="home.js"></script><script src="teampage.js"></script><script src="recap.js"></script><script src="recapview.js"></script><script src="formulas.js"></script>
+<script src="valpath.js"></script><script src="pstat.js"></script><script src="wlog.js"></script><script src="hq2.js"></script><script src="draftlab.js"></script><script src="draftpick.js"></script><script src="prank.js"></script><script src="coach.js"></script><script src="planner.js"></script><script src="radar_eval.js"></script><script src="p5facts.js"></script><script src="avail.js"></script><script src="scenario.js"></script><script src="outlook_avail.js"></script><script src="league_rules.js"></script><script src="rookie_hist.js"></script><script src="futpicks.js"></script><script src="trade_scn.js"></script><script src="plan_scn.js"></script><script src="trade_find.js"></script><script src="radar.js"></script><script src="weekly.js"></script><script src="winchance.js"></script><script src="home.js"></script><script src="teampage.js"></script><script src="recap.js"></script><script src="recapview.js"></script><script src="formulas.js"></script>
 </body>
 </html>

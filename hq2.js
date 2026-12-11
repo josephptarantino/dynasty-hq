@@ -17,6 +17,11 @@ const YRS=[2027,2028,2029];
 const nm=id=>{const r=DATA.players[id];return r?r[0]:String(id);};
 const pp=id=>{const r=DATA.players[id];return r?r[1]:'';};
 const mp=id=>MODEL.players[id]||null;
+/* MISSING vs ZERO (Checkpoint 8, Joe's option A, Dec 10 2026): a player has a forecast for season i only if the model has one (tr[i]).
+   A real projected 0 stays 0. A player with NO forecast is left out of every lineup pool and listed as missing, so the total is marked
+   incomplete ("#N or better": a missing player can only add points). Never filled in from market values. */
+const hasF=(id,i)=>{const m=mp(id);return!!(m&&m.tr&&m.tr[i]);};
+const unmodeled=(C,rid,i,ids)=>(ids||C.byRid[rid].players).filter(id=>POS.includes(pp(id))&&!hasF(id,i));
 const pj=(id,i)=>{const m=mp(id);return m&&m.tr&&m.tr[i]?m.tr[i][0]:0;};
 const tName=(C,rid)=>(C.byRid[rid]||{}).name||('Team '+rid);
 const pcol=p=>`var(--${p},#999)`;
@@ -51,10 +56,10 @@ function lineup(pool){return DHQ.lineup(pool);}   /* one legal-lineup function f
 function rookiesOf(C,rid){return C.picks.filter(p=>p.own===rid&&p.y===C.years[0]&&p.rookie).map(p=>{const f=(MODEL.pros[p.rookie[0]]&&MODEL.pros[p.rookie[0]].avg)?(MODEL.pros[p.rookie[0]].avg[3]||0):null;
   const br=f==null?DHQ.rookieBase(p.code,p.rookie[1]):null;   /* no forecast of his own: base rate of his rookie round + position (labelled), Joe's choice Dec 7, 2026 */
   return{k:'r'+p.code,n:p.rookie[0],pos:p.rookie[1],rk:1,code:p.code,ppg:f!=null?f:br?br.ppg:null,br};});}   /* null = no forecast and no base rate: left out of totals, never 0 */
-function pools(C,rid,i,ids){const ps=(ids||C.byRid[rid].players).filter(id=>POS.includes(pp(id))).map(id=>({k:id,id,n:nm(id),pos:pp(id),pts:pj(id,i)}));
+function pools(C,rid,i,ids){const ps=(ids||C.byRid[rid].players).filter(id=>POS.includes(pp(id))&&hasF(id,i)).map(id=>({k:id,id,n:nm(id),pos:pp(id),pts:pj(id,i)}));
   rookiesOf(C,rid).filter(r=>r.ppg!=null).forEach(r=>ps.push({k:r.k,n:r.n,pos:r.pos,pts:r.ppg,rk:1,code:r.code}));return ps;}
 function outlook(C){if(H._ol&&H._ol.C===C)return H._ol.o;const o={};
-  C.teams.forEach(t=>{const rk=rookiesOf(C,t.rid),miss=rk.filter(r=>r.ppg==null).map(r=>({n:r.n,code:r.code})),based=rk.filter(r=>r.br).map(r=>({n:r.n,code:r.code,br:r.br})),wf=rk.length-miss.length-based.length;o[t.rid]=YRS.map((y,i)=>Object.assign(lineup(pools(C,t.rid,i)),{missing:miss,based,with:wf}));});
+  C.teams.forEach(t=>{const rk=rookiesOf(C,t.rid),miss=rk.filter(r=>r.ppg==null).map(r=>({n:r.n,code:r.code})),based=rk.filter(r=>r.br).map(r=>({n:r.n,code:r.code,br:r.br})),wf=rk.length-miss.length-based.length;o[t.rid]=YRS.map((y,i)=>Object.assign(lineup(pools(C,t.rid,i)),{missing:miss.concat(unmodeled(C,t.rid,i).map(id=>({n:nm(id),id,nf:1}))),based,with:wf}));});
   /* rank only complete totals; incomplete ones (a rookie with no forecast left out) are not comparable: rank=null, excluded from the median */
   o.nRanked=YRS.map((y,i)=>DHQ.rankComplete(C.teams,t=>o[t.rid][i],(t,r)=>o[t.rid][i].rank=r));
   YRS.forEach((y,i)=>DHQ.rankAll(C.teams,t=>o[t.rid][i]));   /* rk = rank among all 12 (incomplete = "#N or better") */
@@ -411,7 +416,7 @@ function heurCard(){return`<div class="card" id="heurcard"><h3>What's tested and
   <p class="note"><b>Tested</b> (rolling backtest, only past data at each forecast date): veteran PPG projections and their ranges, starter odds where they showed skill, value-path base rates. <b>Withdrawn after the Dec 2026 rolling re-test:</b> breakout odds (a WR ranking stays, labelled exploratory), opportunity scores and value-driver edges; their facts and base rates stay. <b>Rules of thumb</b> (marked ${DHQ.heurPill()} where they drive a number):</p>
   ${DHQ.HEURISTICS.map(([a,b])=>`<div class="li"><b>${esc(a)}</b><div class="why">${esc(b)}</div></div>`).join('')}
   <p class="note">Your current settings: age tilt ${M.tilt}, pick boost ×${M.pickBoost}, source weights FantasyPros ${M.wFP??.45} · KTC ${M.wKTC??.35} · FantasyCalc ${M.wFC??.2}, position weights QB ${M.QB} · RB ${M.RB} · WR ${M.WR} · TE ${M.TE}. These change <b>your value</b> only, never market value or team rankings.</p></div>`;}
-window.HQ2ol={outlook:C=>outlook(C),pools:(C,rid,i,ids)=>pools(C,rid,i,ids),YRS};   /* read-only access for the availability preview (outlook_avail.js) */
+window.HQ2ol={outlook:C=>outlook(C),pools:(C,rid,i,ids)=>pools(C,rid,i,ids),hasF,unmodeled:(C,rid,i,ids)=>unmodeled(C,rid,i,ids),YRS};   /* read-only access for the availability preview (outlook_avail.js) */
 window.HQ2after=function(C){const g=grpOf(tab);document.body.dataset.grp=g[0];setTimeout(wayfind,0);setTimeout(faceLists,0);flowFix();
   if(tab==='rookie'&&!document.getElementById('simcard')){try{const s1=document.getElementById('hq2slot'),s2=document.getElementById('hq2slot2');
     /* Draft tab layout: key cards first; the evidence and source tables sit behind one Details toggle (nothing removed) */
@@ -477,7 +482,7 @@ function tradeGlance(C){if(!window.TSCN||!trade||!trade.sel||!trade.sel.size)ret
   const v=SM?SM['verdict'+me]:null;
   return`<div class="card co-top" id="tlglance" data-sig="${TSCN.hid(sig)}"><h3>⚖️ This trade</h3>
    <div class="co-sides" style="margin-top:8px"><div><div class="co-l">You give</div>${give.map(it).join('')||'<span class="note">nothing yet</span>'}</div><div class="co-arrow">⇄</div><div><div class="co-l">You get</div>${get.map(it).join('')||'<span class="note">nothing yet</span>'}</div></div>
-   <div class="co-num"><span>Market value: give <b>${f1(yv)}</b> · get <b>${f1(gv)}</b> <span class="note">(${yv?((gv/yv-1)*100>=0?'+':'')+Math.round((gv/yv-1)*100)+'%':'–'})</span></span></div>
+   <div class="co-num"><span>Market value: give <b>${f1(yv)}</b> · get <b>${f1(gv)}</b> <span class="note">(${yv?((gv/yv-1)*100>=0?'+':'')+Math.round((gv/yv-1)*100)+'%':'–'})</span></span></div>${(()=>{const um=[...new Set([a,b].flatMap(r=>[1,2].flatMap(i=>unmodeled(C,r,i))))];return um.length?`<div class="note miss-note">Incomplete: ${esc(um.map(nm).join(', '))} ${um.length>1?'have':'has'} no forecast, so the lineup numbers leave ${um.length>1?'them':'him'} out${um.some(id=>sel.has(id))?' (including a player in this trade: his lineup value is not counted)':''}. Market values are complete.</div>`:'';})()}
    <div class="co-num"><span>Your lineup 2028 ${rowTxt(1)}</span><span>2029 ${rowTxt(2)}</span><span class="note">pts/wk</span></div>
    <div style="margin-top:6px">${v?`${TSCN.vpill(v)} <span class="note">${esc(v.text)}</span>`:'<span class="note">Running the hold-vs-trade check…</span>'}</div></div>`;}
 function flowFix(){const m=document.getElementById('main');if(!m)return;
