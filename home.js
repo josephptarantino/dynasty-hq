@@ -112,9 +112,12 @@
     const B = window.WINCH && WINCH.margin_base_rate; if (!B) return null;
     const b = B.find(x => Math.abs(margin) >= x.lo && Math.abs(margin) < x.hi); return b && b.n ? b : null;
   }
+  /* Dec 15: after the regular season the weekly data stops at its last week (build_weekly.py REG_END); like the Weekly tab, show that
+     week's final results instead of an empty card for a playoff week */
+  const hmWeek = W => (W.weeks[W.week] || W.week <= W.regEnd ? W.week : W.regEnd);
   function matchups(C) {
     const W = window.WEEK, A = window.WKX && WKX.api; if (!W || !A) return '<p class="note">Weekly data has not loaded.</p>';
-    const w = W.week, rows = W.weeks[w] || [], by = {}; rows.forEach(r => { if (r[1] != null) (by[r[1]] = by[r[1]] || []).push(r); });
+    const w = hmWeek(W), over = w !== W.week, rows = W.weeks[w] || [], by = {}; rows.forEach(r => { if (r[1] != null) (by[r[1]] = by[r[1]] || []).push(r); });
     const played = w <= W.scored, wc = window.WINCH;
     const showPct = wc && wc.beats_coin_final;
     const games = Object.values(by).filter(g => g.length === 2).map(g => g.map(r => {
@@ -130,7 +133,7 @@
       return `<div class="hm-game ${mine ? 'me' : ''}"><div class="hm-gl"><span>${mine ? 'Your game' : ''}</span><span>${played ? 'final' : 'projected final'}</span></div>${side(a)}${side(b)}${line}</div>`;
     };
     const what = played ? 'Final scores.' : 'Projected final = points so far + projections for submitted starters yet to play, as of the morning sync.';
-    return `<div class="hm-games">${games.map(card).join('')}</div>
+    return `${over ? `<p class="note">The regular season ended in week ${w}: these are its final results. Playoff games are not tracked here.</p>` : ''}<div class="hm-games">${games.map(card).join('')}</div>
       <p class="note">Big number = <b>win chance as a base rate</b> ${DHQ.tag('base rate', 'How often teams favoured by a similar margin before kickoff actually won, this season, in this league. Not a fitted model.')}: how often the pre-kickoff favourite by that margin won this season (${wc ? wc.games : '–'} games).${showPct ? '' : ` A fitted win-chance model did worse than a 50/50 coin on weeks ${wc ? wc.final_weeks.join('–') : '9–12'}, so it is not shown.`} ${what}</p>
       <button class="g hm-more" data-go="wkscore">Full scoreboard and lineups</button>`;
   }
@@ -196,7 +199,7 @@
     return `${snapshot(C)}
       <div class="hm-grid">
         <section class="hm-card hm-a"><h2>Power rankings</h2>${power(C)}</section>
-        <section class="hm-card hm-b"><h2>Week ${window.WEEK ? WEEK.week : ''} matchups</h2>${matchups(C)}</section>
+        <section class="hm-card hm-b"><h2>Week ${window.WEEK ? hmWeek(WEEK) : ''} matchups</h2>${matchups(C)}</section>
         <section class="hm-card hm-c"><h2>Standings</h2>${standings(C)}</section>
       </div>`;
   }
