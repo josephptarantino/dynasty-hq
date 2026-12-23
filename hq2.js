@@ -405,7 +405,7 @@ function wrapPlayer(){if(window._hq2p||typeof openPlayer!=='function')return;win
 
 /* ---------- hooks ---------- */
 const safe=f=>C=>{try{return f(C);}catch(e){console.log('hq2',e);return`<div class="card"><h3>This section hit an error</h3><p class="note">${esc(String(e&&e.message||e))}</p></div>`;}};
-window.HQ2V={home:()=>'<div class="note">Loading…</div>',outlook:safe(vOutlook),plan:safe(vPlan),coach:safe(C=>window.COACH?COACH.view(C):'<p class="note">Coach unavailable.</p>')};
+window.HQ2V={home:()=>'<div class="note">Loading…</div>',outlook:safe(vOutlook),plan:safe(vPlan),coach:safe(C=>window.COACH?COACH.view(C):'<p class="note" data-coach-private>The coach is part of the private app. Use Trade Lab or the Trade Finder to compare any trade.</p>')};
 
 /* ---------- backup of everything you saved (any device, phone included) ---------- */
 function backupCard(){return`<div class="card" id="bkcard"><h3>Back up your settings</h3><p class="note">Saves your settings, adjustments, watchlist, lineup, draft plan and forced picks to a file. Use it on each device you use (phone included) before big changes. Signed in, these also sync to your Claude account automatically.</p>
@@ -444,13 +444,13 @@ window.HQ2after=function(C){const g=grpOf(tab);document.body.dataset.grp=g[0];se
 document.addEventListener('click',e=>{const b=e.target.closest('[data-shop]');if(!b)return;e.preventDefault();H.coachFocus=b.dataset.shop;const m=document.getElementById('modal');if(m)m.classList.remove('on');tab=window.COACH?'coach':'plan';H.focus=b.dataset.shop;render();scrollTo(0,0);});   /* Dec 8, 2026: the player finder answers this */
 /* refresh stale prospect notes with 2026 college box-score lines (pstat.js), so the draft cards show current production */
 function freshProf(){if(H._pf||typeof PROF==='undefined'||!window.PSTAT)return;H._pf=1;
-  const fix={"Cam Coleman":"Market still has him around 1.07–1.10 (KTC #6 and The Big Board #7 as of Nov 27–28), but the production isn't there: about 41 receiving yards a game, 60+ yards in only 3 of 10 games, and about 26 a game over his last three. Let someone else pay the 1st-round price; your board has him #18.",
+  const fix={"Cam Coleman":"Market still has him around 1.07–1.10 (KTC #6 and The Big Board #7 as of Nov 27–28). 2026 production: about 41 receiving yards a game, 60+ yards in 3 of 10 games, about 26 a game over his last three.",
    "Ahmad Hardy":"Back on the field since week 9 but in a small role (about 3 carries a game). The market (#6–#10) is still pricing his 2025 tape; his NFL draft capital is the risk."};
   Object.entries(PSTAT).forEach(([n,s])=>{const P=PROF[n]=PROF[n]||{stats:[],good:[],bad:[],take:''};const t=s.tot;
     const line=s.pos==='QB'?`2026 through week ${s.lastwk} (box scores): ${t.cmp}/${t.att}, ${t.pyd} pass yds in ${s.g} games; ${t.rush} rush yds`:
       s.pos==='RB'?`2026 through week ${s.lastwk} (box scores): ${t.car} car, ${t.rush} rush yds, ${t.rec} rec, ${t.ryd} rec yds in ${s.g} games; 100+ scrimmage yds in ${s.over} of ${s.g}`:
       `2026 through week ${s.lastwk} (box scores): ${t.rec} rec, ${t.ryd} yds in ${s.g} games (${s.ypg}/game); 60+ yds in ${s.over} of ${s.g}; last 3 games ${s.last3}/game`;
-    P.stats=[line,...(P.stats||[]).filter(x=>!/^2026/.test(x))];if(fix[n])P.take=fix[n];});}
+    P.stats=[line,...(P.stats||[]).filter(x=>!/^2026/.test(x))];if(fix[n])P.take=fix[n];const own=window.OWNER_RULES&&OWNER_RULES.rookies&&OWNER_RULES.rookies.box[n];if(own)P.take=own;});}
 window.HQ2init=function(){wrapPlayer();freshProf();};
 /* ---------- phone way-finding (Joe, Dec 7, 2026): pinned sub-tab row, "Jump to" list of this page's sections, back-to-top.
    Desktop is unchanged. A folded card is unfolded when you jump to it. ---------- */
